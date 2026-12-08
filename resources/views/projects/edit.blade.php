@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Project Management"
     :title="'Edit ' . $project['name']"
-    :subtitle="$project['code'] . ' · Update project details and tender information.'"
+    :subtitle="$project['code'] . ' · Update project details.'"
     :breadcrumbs="[
         ['label' => 'Projects', 'url' => route('projects.index')],
         ['label' => $project['code'], 'url' => route('projects.show', $project['id'])],
@@ -92,44 +92,11 @@
         </div>
 
         <div class="col-12 col-lg-4">
-            <x-card title="Tender &amp; Financial Guarantees" class="mb-3">
+            <x-card title="Financial Details" class="mb-3">
                 <div class="row g-3">
                     <div class="col-12">
                         <label for="proj_budget" class="form-label required">Approved Budget (PKR)</label>
                         <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" value="{{ old('budget', $project->getRawOriginal('budget')) }}" required>
-                    </div>
-                    <div class="col-6">
-                        <label for="bid_security" class="form-label">Bid Security</label>
-                        <input id="bid_security" type="number" step="any" min="0" name="bid_security" class="form-control tabular-nums" value="{{ old('bid_security', $project->getRawOriginal('bid_security')) }}">
-                    </div>
-                    <div class="col-6">
-                        <label for="perf_guarantee" class="form-label">Performance Guar.</label>
-                        <input id="perf_guarantee" type="number" step="any" min="0" name="performance_guarantee" class="form-control tabular-nums" value="{{ old('performance_guarantee', $project->getRawOriginal('performance_guarantee')) }}">
-                    </div>
-                    <div class="col-6">
-                        <label for="ins_guarantee" class="form-label">Insurance Guar.</label>
-                        <input id="ins_guarantee" type="number" step="any" min="0" name="insurance_guarantee" class="form-control tabular-nums" value="{{ old('insurance_guarantee', $project->getRawOriginal('insurance_guarantee')) }}">
-                    </div>
-                    <div class="col-6">
-                        <label for="adv_mob" class="form-label">Adv. Mobilization</label>
-                        <input id="adv_mob" type="number" step="any" min="0" name="advance_mobilization" class="form-control tabular-nums" value="{{ old('advance_mobilization', $project->getRawOriginal('advance_mobilization')) }}">
-                    </div>
-                    <div class="col-6">
-                        <label for="security_amt" class="form-label">Security</label>
-                        <input id="security_amt" type="number" step="any" min="0" name="security" class="form-control tabular-nums" value="{{ old('security', $project->getRawOriginal('security')) }}">
-                    </div>
-                    <div class="col-6">
-                        <label for="stamp_duty" class="form-label">Stamp Duty</label>
-                        <input id="stamp_duty" type="number" step="any" min="0" name="stamp_duty" class="form-control tabular-nums" value="{{ old('stamp_duty', $project->getRawOriginal('stamp_duty')) }}">
-                    </div>
-                    <div class="col-12">
-                        <label for="deposit_type" class="form-label required">Deposit Type</label>
-                        <select id="deposit_type" name="deposit_type" class="form-select" required>
-                            <option value="">Select deposit type...</option>
-                            @foreach(['bank guarantee' => 'Bank Guarantee', 'pay order' => 'Pay Order (PO)', 'call deposit' => 'Call Deposit (CDR)'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('deposit_type', $project->getRawOriginal('deposit_type')) === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
                     </div>
                 </div>
             </x-card>

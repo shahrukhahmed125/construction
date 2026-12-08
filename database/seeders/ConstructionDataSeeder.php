@@ -89,14 +89,14 @@ class ConstructionDataSeeder extends Seeder
     private function projects(?int $userId): array
     {
         $defs = [
-            ['PRO-LHR-012', 'Lahore Civic Complex', 'Punjab Infrastructure Authority', 'government', 'Lahore', 'Active', 85000000, '2026-01-15', '2027-06-30', 'bank guarantee'],
-            ['PRO-LHR-014', 'Gulberg Commercial Plaza', 'City Developers (Pvt) Ltd', 'private', 'Lahore', 'Active', 45000000, '2026-03-01', '2027-03-01', 'pay order'],
-            ['PRO-ISB-003', 'Capital Heights Tower', 'Capital Development Authority', 'semi-government', 'Islamabad', 'Active', 38000000, '2026-02-10', '2027-01-20', 'call deposit'],
-            ['PRO-LHR-021', 'Ravi Industrial Logistics Hub', 'Ravi Industrial Estate (Pvt) Ltd', 'private', 'Lahore', 'On Hold', 17000000, '2026-05-01', '2027-05-01', 'bank guarantee'],
+            ['PRO-LHR-012', 'Lahore Civic Complex', 'Punjab Infrastructure Authority', 'government', 'Lahore', 'Active', 85000000, '2026-01-15', '2027-06-30'],
+            ['PRO-LHR-014', 'Gulberg Commercial Plaza', 'City Developers (Pvt) Ltd', 'private', 'Lahore', 'Active', 45000000, '2026-03-01', '2027-03-01'],
+            ['PRO-ISB-003', 'Capital Heights Tower', 'Capital Development Authority', 'semi-government', 'Islamabad', 'Active', 38000000, '2026-02-10', '2027-01-20'],
+            ['PRO-LHR-021', 'Ravi Industrial Logistics Hub', 'Ravi Industrial Estate (Pvt) Ltd', 'private', 'Lahore', 'On Hold', 17000000, '2026-05-01', '2027-05-01'],
         ];
 
         return collect($defs)->map(function (array $d, int $i) use ($userId): Project {
-            [$code, $name, $client, $dept, $city, $statusLabel, $budget, $start, $end, $deposit] = $d;
+            [$code, $name, $client, $dept, $city, $statusLabel, $budget, $start, $end] = $d;
 
             return Project::updateOrCreate(
                 ['code' => $code],
@@ -113,10 +113,6 @@ class ConstructionDataSeeder extends Seeder
                     'budget' => $budget,
                     'expenses' => round($budget * [0.42, 0.31, 0.18, 0.05][$i], 2),
                     'payments' => round($budget * [0.35, 0.22, 0.10, 0.02][$i], 2),
-                    'bid_security' => round($budget * 0.02, 2),
-                    'performance_guarantee' => round($budget * 0.05, 2),
-                    'insurance_guarantee' => round($budget * 0.01, 2),
-                    'deposit_type' => $deposit,
                     'status' => match ($statusLabel) {
                         'Active' => 'active', 'On Hold' => 'on-hold', default => 'planned'
                     },

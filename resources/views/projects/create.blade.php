@@ -6,7 +6,7 @@
 <x-page-header
     pretitle="Project Management"
     title="Create Construction Project"
-    subtitle="Register a construction project with tender details and define one or more operational sites."
+    subtitle="Register a construction project and define one or more operational sites."
     :breadcrumbs="[
         ['label' => 'Projects', 'url' => route('projects.index')],
         ['label' => 'Create Project']
@@ -129,45 +129,12 @@
         </div>
 
         <div class="col-12 col-lg-4">
-            {{-- Section 3: Tender & Investment Details (from Madni ProjectAdd) --}}
-            <x-card title="Tender &amp; Financial Guarantees" class="mb-3">
+            {{-- Section 3: Financial Details --}}
+            <x-card title="Financial Details" class="mb-3">
                 <div class="row g-3">
                     <div class="col-12">
                         <label for="proj_budget" class="form-label required">Approved Budget (PKR)</label>
                         <input id="proj_budget" type="number" step="any" min="0" name="budget" class="form-control tabular-nums" placeholder="0.00" required>
-                    </div>
-                    <div class="col-6">
-                        <label for="bid_security" class="form-label">Bid Security</label>
-                        <input id="bid_security" type="number" step="any" min="0" name="bid_security" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-6">
-                        <label for="perf_guarantee" class="form-label">Performance Guar.</label>
-                        <input id="perf_guarantee" type="number" step="any" min="0" name="performance_guarantee" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-6">
-                        <label for="ins_guarantee" class="form-label">Insurance Guar.</label>
-                        <input id="ins_guarantee" type="number" step="any" min="0" name="insurance_guarantee" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-6">
-                        <label for="adv_mob" class="form-label">Adv. Mobilization</label>
-                        <input id="adv_mob" type="number" step="any" min="0" name="advance_mobilization" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-6">
-                        <label for="security_amt" class="form-label">Security</label>
-                        <input id="security_amt" type="number" step="any" min="0" name="security" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-6">
-                        <label for="stamp_duty" class="form-label">Stamp Duty</label>
-                        <input id="stamp_duty" type="number" step="any" min="0" name="stamp_duty" class="form-control tabular-nums" placeholder="0">
-                    </div>
-                    <div class="col-12">
-                        <label for="deposit_type" class="form-label required">Deposit Type</label>
-                        <select id="deposit_type" name="deposit_type" class="form-select" required>
-                            <option value="">Select deposit type...</option>
-                            <option value="bank guarantee">Bank Guarantee</option>
-                            <option value="pay order">Pay Order (PO)</option>
-                            <option value="call deposit">Call Deposit (CDR)</option>
-                        </select>
                     </div>
                 </div>
             </x-card>

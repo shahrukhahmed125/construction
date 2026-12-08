@@ -16,14 +16,18 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UtilizationController;
 use Illuminate\Support\Facades\Route;
 
+// ----- AUTHENTICATION -----//
+
 Route::controller(AuthController::class)->group(function (): void {
-    Route::get('/login', 'login')->name('login');
-    Route::post('/login', 'loginPost')->name('login.post');
-    Route::post('/logout', 'logout')->name('logout');
+    Route::get('/', 'login')->name('login');
+    Route::post('/redirect/login', 'loginPost')->name('login.post');
+    Route::post('/redirect/logout', 'logout')->name('logout');
 });
 
+// ----- DASHBOARD -----//
+
 Route::middleware('auth')->group(function (): void {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::prefix('projects')->name('projects.')->group(function (): void {
         Route::get('/', [ProjectController::class, 'index'])->name('index');

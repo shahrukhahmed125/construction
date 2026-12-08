@@ -82,9 +82,6 @@
 
                 <dt class="col-5 text-muted">Schedule</dt>
                 <dd class="col-7 mb-0">{{ $project['start_date'] }} &rarr; {{ $project['end_date'] }}</dd>
-
-                <dt class="col-5 text-muted">Deposit Type</dt>
-                <dd class="col-7 mb-0">{{ $project['deposit_type'] }}</dd>
             </dl>
         </x-card>
     </div>

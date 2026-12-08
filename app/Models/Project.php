@@ -28,13 +28,6 @@ class Project extends Model
         'budget',
         'expenses',
         'payments',
-        'bid_security',
-        'performance_guarantee',
-        'insurance_guarantee',
-        'advance_mobilization',
-        'security',
-        'stamp_duty',
-        'deposit_type',
         'status',
         'description',
         'user_id',
@@ -51,12 +44,6 @@ class Project extends Model
             'budget' => 'decimal:2',
             'expenses' => 'decimal:2',
             'payments' => 'decimal:2',
-            'bid_security' => 'decimal:2',
-            'performance_guarantee' => 'decimal:2',
-            'insurance_guarantee' => 'decimal:2',
-            'advance_mobilization' => 'decimal:2',
-            'security' => 'decimal:2',
-            'stamp_duty' => 'decimal:2',
         ];
     }
 
@@ -100,11 +87,6 @@ class Project extends Model
     protected function department(): Attribute
     {
         return Attribute::get(fn ($value): ?string => $value === null ? null : collect(explode('-', (string) $value))->map(fn (string $word): string => ucfirst($word))->implode('-'));
-    }
-
-    protected function depositType(): Attribute
-    {
-        return Attribute::get(fn ($value): ?string => $value === null ? null : ucwords($value));
     }
 
     protected function budgetFormatted(): Attribute

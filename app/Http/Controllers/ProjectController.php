@@ -212,13 +212,6 @@ class ProjectController extends Controller
             'status' => ['required', 'string', 'in:planned,active,on-hold,completed,cancelled'],
             'description' => ['nullable', 'string', 'max:5000'],
             'budget' => ['required', 'numeric', 'min:0'],
-            'bid_security' => ['nullable', 'numeric', 'min:0'],
-            'performance_guarantee' => ['nullable', 'numeric', 'min:0'],
-            'insurance_guarantee' => ['nullable', 'numeric', 'min:0'],
-            'advance_mobilization' => ['nullable', 'numeric', 'min:0'],
-            'security' => ['nullable', 'numeric', 'min:0'],
-            'stamp_duty' => ['nullable', 'numeric', 'min:0'],
-            'deposit_type' => ['required', 'string', 'in:bank guarantee,pay order,call deposit'],
         ];
     }
 }

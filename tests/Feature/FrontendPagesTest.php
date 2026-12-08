@@ -25,7 +25,7 @@ beforeEach(function (): void {
 test('login page renders for guests', function (): void {
     auth()->logout();
 
-    $this->get('/login')
+    $this->get('/')
         ->assertOk()
         ->assertSee('Sign In to Workspace', false);
 });
@@ -36,7 +36,7 @@ test('all frontend module routes render successfully', function (string $uri, st
     $response->assertStatus(200);
     $response->assertSee($expectedText, false);
 })->with([
-    'dashboard' => ['/', 'Executive Operations Dashboard'],
+    'dashboard' => ['/dashboard', 'Executive Operations Dashboard'],
     'sites index' => ['/sites', 'Construction Sites'],
     'sites show' => ['/sites/1', 'Construction Stage Progression'],
     'daily logs index' => ['/daily-logs', 'Daily Progress Logs'],
@@ -74,7 +74,6 @@ test('all frontend module routes render successfully', function (string $uri, st
 test('guests are redirected to login for module pages', function (): void {
     auth()->logout();
 
-    $this->get('/')->assertRedirect(route('login'));
     $this->get('/projects')->assertRedirect(route('login'));
     $this->get('/users')->assertRedirect(route('login'));
 });
@@ -148,7 +147,6 @@ test('project creation validates and stores project with sites', function (): vo
         'department' => 'government',
         'status' => 'planned',
         'budget' => 1000000,
-        'deposit_type' => 'bank guarantee',
     ])->assertSessionHasErrors('sites');
 
     $this->post(route('projects.store'), [
@@ -159,7 +157,6 @@ test('project creation validates and stores project with sites', function (): vo
         'department' => 'government',
         'status' => 'planned',
         'budget' => 1000000,
-        'deposit_type' => 'bank guarantee',
         'sites' => [
             ['name' => 'Test Site A', 'location' => 'Block 5'],
         ],
@@ -252,7 +249,6 @@ test('project update and delete', function (): void {
         'department' => 'government',
         'status' => 'active',
         'budget' => 50000000,
-        'deposit_type' => 'bank guarantee',
     ])->assertRedirect(route('projects.show', 1))
         ->assertSessionHas('success');
 
