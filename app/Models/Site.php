@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\GeneratesCode;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Site extends Model
+{
+    use GeneratesCode, HasFactory;
+
+    protected $fillable = [
+        'project_id',
+        'code',
+        'name',
+        'location',
+        'city',
+        'manager_id',
+        'budget',
+        'progress',
+        'status',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'budget' => 'decimal:2',
+            'progress' => 'integer',
+        ];
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function stages(): HasMany
+    {
+        return $this->hasMany(SiteStage::class)->orderBy('stage_order');
+    }
+
+    public function stageHistories(): HasMany
+    {
+        return $this->hasMany(StageHistory::class)->latest();
+    }
+
+    public function timelines(): HasMany
+    {
+        return $this->hasMany(PhaseTimeline::class);
+    }
+
+    public function dailyLogs(): HasMany
+    {
+        return $this->hasMany(DailyLog::class)->latest('report_date')->latest('id');
+    }
+
+    public function requests(): HasMany
+    {
+        return $this->hasMany(SiteRequest::class)->latest();
+    }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(MediaAttachment::class);
+    }
+
+    public function assignees(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_sites');
+    }
+
+    /**
+     * Ensure the four default lifecycle stages exist for this site.
+     */
+    public function ensureStages(): void
+    {
+        $existing = $this->stages()->pluck('stage')->all();
+
+        foreach (SiteStage::STAGES as $key => $meta) {
+            if (! in_array($key, $existing, true)) {
+                $this->stages()->create([
+                    'stage' => $key,
+                    'label' => $meta['label'],
+                    'stage_order' => $meta['order'],
+                    'status' => 'not_started',
+                    'progress' => 0,
+                ]);
+            }
+        }
+
+        $this->unsetRelation('stages');
+        $this->load('stages');
+    }
+
+    public function generateCode(): string
+    {
+        $city = $this->city ?: $this->project?->city;
+        $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) $city), 0, 3)) ?: 'SITE';
+
+        return 'SITE-'.$prefix.'-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT);
+    }
+
+    protected function projectName(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->project?->name);
+    }
+
+    protected function erpProjectCode(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->project?->code);
+    }
+
+    protected function managerName(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->manager?->name ?? 'Unassigned');
+    }
+
+    protected function assignedUsersCount(): Attribute
+    {
+        return Attribute::get(function (): int {
+            if ($this->relationLoaded('assignees')) {
+                return $this->assignees->count();
+            }
+
+            return $this->assignees()->count();
+        });
+    }
+
+    protected function budgetFormatted(): Attribute
+    {
+        return Attribute::get(fn (): string => 'PKR '.number_format((float) $this->budget));
+    }
+
+    protected function currentStageLabel(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $stages = $this->relationLoaded('stages') ? $this->stages : $this->stages()->get();
+
+            if ($stages->isEmpty()) {
+                return 'Not Started';
+            }
+
+            $current = $stages->first(fn (SiteStage $stage): bool => $stage->status !== 'completed');
+
+            return $current?->label ?? 'Completed';
+        });
+    }
+}

@@ -1,0 +1,172 @@
+@extends('layouts.app')
+
+@section('title', $site['name'])
+
+@section('content')
+<x-page-header
+    :title="$site['name']"
+    :subtitle="$site['code'] . ' · Linked ERP Project: ' . $site['project_name'] . ' (' . $site['erp_project_code'] . ')'"
+    :breadcrumbs="[
+        ['label' => 'Sites', 'url' => route('sites.index')],
+        ['label' => $site['code']]
+    ]"
+>
+    <x-slot:actions>
+        <x-status-badge :status="$site['status']" />
+        <a href="{{ route('requests.create', ['site_id' => $site['id']]) }}" class="btn btn-light border">
+            <i class="bi bi-inbox"></i> New Site Request
+        </a>
+        <a href="{{ route('daily-logs.create', ['site_id' => $site['id']]) }}" class="btn btn-primary">
+            <i class="bi bi-journal-plus"></i> Log Daily Progress
+        </a>
+    </x-slot:actions>
+</x-page-header>
+
+{{-- Site Summary Cards --}}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <x-stat-card label="Overall Progress" :value="$site['progress'] . '%'" icon="bi-speedometer2" tone="primary" />
+    </div>
+    <div class="col-6 col-lg-3">
+        <x-stat-card label="Current Stage" :value="$site['current_stage_label']" icon="bi-diagram-3" tone="info" />
+    </div>
+    <div class="col-6 col-lg-3">
+        <x-stat-card label="Daily Logs" :value="count($siteLogs)" icon="bi-journal-check" tone="success" />
+    </div>
+    <div class="col-6 col-lg-3">
+        <x-stat-card label="Open Requests" :value="count($siteRequests)" icon="bi-inbox" tone="amber" />
+    </div>
+</div>
+
+{{-- 4-Stage Pipeline --}}
+<x-card title="Construction Stage Progression" subtitle="2D Design, 3D Design, Bill of Quantities (BOQ), Construction" class="mb-4">
+    <x-slot:actions>
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#siteProgressModal">
+            <i class="bi bi-pencil-square"></i> Update Progress
+        </button>
+        <a href="{{ route('stages.index') }}" class="btn btn-sm btn-light border">All Stages</a>
+    </x-slot:actions>
+    <x-stage-stepper :stages="$siteStages" />
+</x-card>
+
+<div class="row g-3 mb-4">
+    {{-- Site Details & Assigned Team --}}
+    <div class="col-12 col-lg-4">
+        <x-card title="Operational Profile" class="h-100">
+            <dl class="row small mb-0 gy-2">
+                <dt class="col-5 text-muted">Site Code</dt>
+                <dd class="col-7 font-mono-code fw-semibold mb-0">{{ $site['code'] }}</dd>
+
+                <dt class="col-5 text-muted">ERP Project</dt>
+                <dd class="col-7 mb-0">
+                    <a href="{{ route('projects.show', $site['project_id']) }}" class="fw-medium text-decoration-none">{{ $site['project_name'] }}</a>
+                </dd>
+
+                <dt class="col-5 text-muted">Location</dt>
+                <dd class="col-7 mb-0">{{ $site['location'] }}, {{ $site['city'] }}</dd>
+
+                <dt class="col-5 text-muted">Site Manager</dt>
+                <dd class="col-7 mb-0">{{ $site['manager_name'] }}</dd>
+
+                <dt class="col-5 text-muted">Assigned Crew</dt>
+                <dd class="col-7 mb-0">{{ $site['assigned_users_count'] }} authorized personnel</dd>
+
+                <dt class="col-5 text-muted">ERP Budget</dt>
+                <dd class="col-7 tabular-nums fw-semibold mb-0">{{ $site['budget_formatted'] }}</dd>
+            </dl>
+        </x-card>
+    </div>
+
+    {{-- Site Phase Timeline --}}
+    <div class="col-12 col-lg-8">
+        <x-card title="Phase Timeline Comparison" subtitle="Approved schedule vs. actual/forecast dates" class="h-100">
+            <x-slot:actions>
+                <a href="{{ route('timelines.index') }}" class="btn btn-sm btn-light border">All Timelines</a>
+            </x-slot:actions>
+            <div class="d-flex flex-column gap-3">
+                @forelse($siteTimelines as $phase)
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-1 small">
+                            <span class="fw-semibold">{{ $phase['phase_name'] }}</span>
+                            <span class="text-muted">
+                                Approved: {{ $phase['approved_start_date'] }} – {{ $phase['approved_end_date'] }}
+                                @if($phase['delay_days'] > 0)
+                                    <span class="text-danger fw-semibold ms-2">+{{ $phase['delay_days'] }}d delay</span>
+                                @endif
+                            </span>
+                        </div>
+                        <x-timeline-bar
+                            :approvedLeft="$phase['approved_left']"
+                            :approvedWidth="$phase['approved_width']"
+                            :actualLeft="$phase['actual_left']"
+                            :actualWidth="$phase['actual_width']"
+                            :delayed="$phase['delay_days'] > 0"
+                            :completed="$phase['status'] === 'completed'"
+                        />
+                    </div>
+                @empty
+                    <x-empty-state icon="bi-calendar3" title="No phases scheduled" description="Add phase timelines to monitor delays and variations." />
+                @endforelse
+            </div>
+        </x-card>
+    </div>
+</div>
+
+{{-- Site Activities, Daily Progress & History --}}
+<div class="row g-3">
+    <div class="col-12 col-lg-7">
+        <x-card title="Recent Daily Progress Logs" :noPadding="true">
+            <x-slot:actions>
+                <a href="{{ route('daily-logs.index', ['site_id' => $site['id']]) }}" class="btn btn-sm btn-light border">All Site Logs</a>
+            </x-slot:actions>
+            <div class="list-group list-group-flush">
+                @forelse($siteLogs as $log)
+                    <a href="{{ route('daily-logs.show', $log['id']) }}" class="list-group-item list-group-item-action px-3 py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-dark">{{ $log['title'] }}</span>
+                            <span class="text-muted small">{{ $log['report_date'] }}</span>
+                        </div>
+                        <div class="text-secondary small mt-1">{{ $log['work_summary'] }}</div>
+                        <div class="text-muted small mt-1">
+                            Supervisor: {{ $log['supervisor_name'] }} &middot; {{ $log['worker_count'] }} workers &middot; {{ $log['attachments_count'] }} attachments
+                        </div>
+                    </a>
+                @empty
+                    <x-empty-state icon="bi-journal-x" title="No daily logs recorded" description="Submit the first daily progress log for this site." />
+                @endforelse
+            </div>
+        </x-card>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <x-card title="Site Activity & Audit History" :noPadding="true">
+            <div class="list-group list-group-flush small">
+                @forelse($siteHistory as $event)
+                    <div class="list-group-item px-3 py-3">
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-semibold text-dark">{{ $event['action'] }}</span>
+                            <span class="text-muted">{{ $event['timestamp'] }}</span>
+                        </div>
+                        <div class="text-secondary mt-1">{{ $event['description'] }}</div>
+                        <div class="text-muted mt-1" style="font-size: 0.72rem;">By {{ $event['actor'] }}</div>
+                    </div>
+                @empty
+                    <x-empty-state icon="bi-clock-history" title="No activity history" description="Stage updates, logs, and request decisions appear here." />
+                @endforelse
+            </div>
+        </x-card>
+    </div>
+</div>
+@php
+    $progressSites = [[
+        'id' => $site->id,
+        'code' => $site->code,
+        'name' => $site->name,
+        'stages' => $site->stages->mapWithKeys(static fn ($stage): array => [
+            $stage->stage => ['status' => $stage->status, 'progress' => $stage->progress, 'label' => $stage->label],
+        ])->all(),
+    ]];
+@endphp
+
+<x-progress-update-modal :sites="$progressSites" :fixed-site-id="$site->id" modal-id="siteProgressModal" />
+@endsection

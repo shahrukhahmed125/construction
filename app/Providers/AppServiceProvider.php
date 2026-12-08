@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\DailyLog;
+use App\Models\PhaseTimeline;
+use App\Models\SiteRequest;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        View::composer('layouts.app', function ($view): void {
+            $view->with('pendingRequestsBadge', SiteRequest::where('status', 'pending')->count());
+
+            if (! auth()->check()) {
+                $view->with('topbarNotifications', collect());
+
+                return;
+            }
+
+            $notifications = collect();
+
+            SiteRequest::with('site')
+                ->where('status', 'pending')
+                ->latest('submitted_at')
+                ->limit(3)
+                ->get()
+                ->each(function (SiteRequest $request) use ($notifications): void {
+                    $notifications->push([
+                        'tone' => 'warning',
+                        'title' => 'Pending approval: '.$request->title,
+                        'text' => ($request->site?->name ?? 'Site').' · '.$request->category,
+                        'url' => route('requests.show', $request->id),
+                    ]);
+                });
+
+            $delayedPhases = PhaseTimeline::with('site')
+                ->get()
+                ->filter(fn (PhaseTimeline $phase): bool => $phase->delay_days > 0)
+                ->sortByDesc('delay_days')
+                ->take(2);
+
+            if ($delayedPhases->isNotEmpty()) {
+                $worst = $delayedPhases->first();
+                $notifications->push([
+                    'tone' => 'danger',
+                    'title' => $delayedPhases->count().' phase'.($delayedPhases->count() > 1 ? 's' : '').' delayed',
+                    'text' => $worst->phase_name.' · '.$worst->site_name.' (+'.$worst->delay_days.'d)',
+                    'url' => route('timelines.index'),
+                ]);
+            }
+
+            $todayLogs = DailyLog::whereDate('report_date', today())->count();
+            if ($todayLogs > 0) {
+                $notifications->push([
+                    'tone' => 'info',
+                    'title' => $todayLogs.' daily log'.($todayLogs > 1 ? 's' : '').' submitted today',
+                    'text' => 'Field progress reported across active sites',
+                    'url' => route('daily-logs.index'),
+                ]);
+            }
+
+            $view->with('topbarNotifications', $notifications->take(5)->values());
+        });
+    }
+}

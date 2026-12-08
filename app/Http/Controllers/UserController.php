@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Project;
+use App\Models\Site;
+use App\Models\User;
+use App\Support\MediaStore;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+class UserController extends Controller
+{
+    /**
+     * Render users and site access assignments.
+     */
+    public function index(): View
+    {
+        return view('users.index', [
+            'users' => User::with('projects', 'authorizedSites')->orderBy('name')->get(),
+            'sites' => Site::with('project')->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Render user creation form.
+     */
+    public function create(): View
+    {
+        return view('users.create', [
+            'projects' => Project::orderBy('name')->get(),
+            'sites' => Site::with('project')->orderBy('name')->get(),
+            'roles' => User::ROLES,
+        ]);
+    }
+
+    /**
+     * Store a new operational user.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $validator = Validator::make($request->all(), $this->rules(true));
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+
+        try {
+            $user = DB::transaction(function () use ($validated, $request): User {
+                $user = User::create([
+                    'name' => trim($validated['fname'].' '.$validated['lname']),
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'email_verified_at' => ($validated['email_verified_at'] ?? 'No') === 'Yes' ? now() : null,
+                    'gender' => $validated['gender'] ?? null,
+                    'title' => $validated['title'] ?? null,
+                    'department' => $validated['department'] ?? null,
+                    'city' => $validated['city'] ?? null,
+                    'postal_code' => $validated['postal_code'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                    'about' => $validated['about'] ?? null,
+                    'role' => $validated['role'],
+                    'status' => 'active',
+                    'edit_permission' => $request->boolean('edit_permission'),
+                    'delete_permission' => $request->boolean('delete_permission'),
+                    'avatar' => MediaStore::avatarDataUri($request->file('img')),
+                ]);
+
+                $user->assignErpUserId();
+
+                $user->projects()->sync($validated['project_ids'] ?? []);
+                $user->authorizedSites()->sync($validated['site_ids'] ?? []);
+
+                return $user;
+            });
+
+            return redirect()
+                ->route('users.index')
+                ->with('success', "User {$user->name} created successfully.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    /**
+     * Render single user detail page.
+     */
+    public function show(int $id): View
+    {
+        $user = User::with('projects', 'authorizedSites')->findOrFail($id);
+
+        return view('users.show', [
+            'user' => $user,
+        ]);
+    }
+
+    /**
+     * Render user edit form.
+     */
+    public function edit(int $id): View
+    {
+        $user = User::with('projects', 'authorizedSites')->findOrFail($id);
+
+        return view('users.edit', [
+            'user' => $user,
+            'projects' => Project::orderBy('name')->get(),
+            'sites' => Site::with('project')->orderBy('name')->get(),
+            'roles' => User::ROLES,
+        ]);
+    }
+
+    /**
+     * Update an existing user and their project/site assignments.
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        $validator = Validator::make($request->all(), $this->rules(false, $user->id));
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+
+        if ($user->is_protected && $validated['role'] !== $user->role) {
+            return back()->with('error', 'Protected system account roles cannot be downgraded here.');
+        }
+
+        try {
+            DB::transaction(function () use ($user, $validated, $request): void {
+                $user->update([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'phone' => $validated['phone'] ?? null,
+                    'title' => $validated['title'] ?? null,
+                    'department' => $validated['department'] ?? null,
+                    'role' => $validated['role'],
+                    'status' => $validated['status'] ?? $user->status,
+                    'edit_permission' => $request->boolean('edit_permission'),
+                    'delete_permission' => $request->boolean('delete_permission'),
+                ]);
+
+                $user->projects()->sync($validated['project_ids'] ?? []);
+                $user->authorizedSites()->sync($validated['site_ids'] ?? []);
+            });
+
+            return redirect()
+                ->route('users.index')
+                ->with('success', "User {$validated['name']} updated successfully.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
+    }
+
+    /**
+     * Delete a user after authorization, protected-account, and self-deletion checks.
+     */
+    public function destroy(int $id): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        if ($user->id === auth()->id()) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'You cannot delete your own active account.');
+        }
+
+        if ($user->is_protected) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'Protected system accounts cannot be deleted.');
+        }
+
+        try {
+            $name = $user->name;
+            $user->delete();
+
+            return redirect()
+                ->route('users.index')
+                ->with('success', "User {$name} has been removed.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rules(bool $creating, ?int $ignoreId = null): array
+    {
+        $rules = $creating ? [
+            'fname' => ['required', 'string', 'max:100'],
+            'lname' => ['required', 'string', 'max:100'],
+            'email_verified_at' => ['required', 'string', 'in:Yes,No'],
+            'gender' => ['required', 'string', 'in:male,female,others'],
+            'city' => ['required', 'string', 'max:100'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ] : [
+            'name' => ['required', 'string', 'max:120'],
+        ];
+
+        $rules += [
+            'email' => ['required', 'email', 'max:190', 'unique:users,email'.($ignoreId ? ",{$ignoreId}" : '')],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'title' => ['nullable', 'string', 'max:100'],
+            'department' => ['nullable', 'string', 'max:100'],
+            'postal_code' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'about' => ['nullable', 'string', 'max:2000'],
+            'role' => ['required', 'string', 'in:'.implode(',', User::ROLES)],
+            'status' => ['nullable', 'string', 'in:active,suspended'],
+            'project_ids' => ['nullable', 'array'],
+            'project_ids.*' => ['integer', 'exists:projects,id'],
+            'site_ids' => ['nullable', 'array'],
+            'site_ids.*' => ['integer', 'exists:sites,id'],
+        ];
+
+        if ($creating) {
+            $rules['img'] = ['nullable', 'image', 'mimes:jpeg,png,jpg', 'max:2048'];
+        }
+
+        return $rules;
+    }
+}
