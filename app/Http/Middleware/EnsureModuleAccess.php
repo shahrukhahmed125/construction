@@ -24,6 +24,7 @@ class EnsureModuleAccess
         'settings.' => ['Administrator'],
         'approvals.' => ['Administrator', 'HOD', 'Project Manager'],
         'reports.' => ['Administrator', 'HOD', 'Project Manager'],
+        'reports.progress' => ['Administrator', 'HOD', 'Project Manager'],
         'export.' => ['Administrator', 'HOD', 'Project Manager'],
         // Ledger views are for upper roles only.
         'demands.ledger' => ['Administrator', 'HOD', 'Project Manager'],

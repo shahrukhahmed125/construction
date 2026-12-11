@@ -75,6 +75,7 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('stages')->name('stages.')->middleware('module.access')->group(function (): void {
         Route::get('/', [StageController::class, 'index'])->name('index');
         Route::post('/update', [StageController::class, 'update'])->name('update');
+        Route::post('/{id}/acknowledge-delay', [StageController::class, 'acknowledgeDelay'])->whereNumber('id')->name('acknowledge-delay');
     });
 
     Route::prefix('timelines')->name('timelines.')->middleware('module.access')->group(function (): void {
@@ -121,9 +122,10 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index')->middleware('module.access');
+    Route::get('/reports/progress', [ReportController::class, 'progress'])->name('reports.progress')->middleware('module.access');
     Route::get('/reports/pdf', [ExportController::class, 'pdf'])->name('reports.pdf')->middleware('module.access');
     Route::get('/export/{type}', [ExportController::class, 'csv'])
-        ->whereIn('type', ['daily-logs', 'demands', 'utilizations', 'requests', 'timelines', 'sites', 'projects'])
+        ->whereIn('type', ['daily-logs', 'demands', 'utilizations', 'requests', 'timelines', 'sites', 'projects', 'progress'])
         ->name('export.csv')->middleware('module.access');
 
     Route::prefix('approvals')->name('approvals.')->middleware('module.access')->group(function (): void {

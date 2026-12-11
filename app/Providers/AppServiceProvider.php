@@ -7,6 +7,7 @@ use App\Models\Demand;
 use App\Models\PhaseTimeline;
 use App\Models\SiteRequest;
 use App\Models\Utilization;
+use App\Support\StageDelayAlert;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -80,6 +81,17 @@ class AppServiceProvider extends ServiceProvider
                     'title' => $todayLogs.' daily log'.($todayLogs > 1 ? 's' : '').' submitted today',
                     'text' => 'Field progress reported across active sites',
                     'url' => route('daily-logs.index'),
+                ]);
+            }
+
+            // Stage delay alerts
+            $delayAlerts = StageDelayAlert::forUser(auth()->user());
+            if ($delayAlerts->isNotEmpty()) {
+                $notifications->push([
+                    'tone' => 'danger',
+                    'title' => $delayAlerts->count().' stage'.($delayAlerts->count() > 1 ? 's' : '').' delayed',
+                    'text' => $delayAlerts->first()->site->name.' · '.$delayAlerts->first()->label.' (+'.$delayAlerts->first()->delay_days.'d)',
+                    'url' => route('stages.index'),
                 ]);
             }
 

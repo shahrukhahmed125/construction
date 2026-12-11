@@ -60,6 +60,21 @@
                     </div>
                 </div>
             </x-card>
+
+            <x-card title="Stage Durations (Days)" subtitle="Expected duration for each lifecycle stage. Leave blank to disable delay tracking." class="mb-3">
+                <div class="row g-3">
+                    @foreach($site->stages as $stage)
+                        <div class="col-12 col-md-6">
+                            <label for="stage_duration_{{ $stage->stage }}" class="form-label">{{ $stage->label }}</label>
+                            <input id="stage_duration_{{ $stage->stage }}" type="number" name="stage_durations[{{ $stage->stage }}]" class="form-control" min="1" max="365" placeholder="Days"
+                                   value="{{ old('stage_durations.'.$stage->stage, $stageDurations[$stage->stage] ?? '') }}">
+                        </div>
+                    @endforeach
+                </div>
+                <div class="form-text mt-2">
+                    <i class="bi bi-info-circle"></i> When a stage is marked as in progress, the system will track elapsed days against this duration. If exceeded, a delay alert will appear.
+                </div>
+            </x-card>
         </div>
 
         <div class="col-12 col-lg-4">

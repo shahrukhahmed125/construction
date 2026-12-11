@@ -277,9 +277,13 @@
 
             @if(! $navUser->isSiteManager())
                 <div class="od-nav-section">Analytics &amp; Access</div>
-                <a href="{{ route('reports.index') }}" class="od-nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" data-tone="cyan" title="Operational Reports">
+                <a href="{{ route('reports.index') }}" class="od-nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}" data-tone="cyan" title="Operational Reports">
                     <span class="od-nav-icon"><i class="bi bi-bar-chart-line"></i></span>
                     <span>Operational Reports</span>
+                </a>
+                <a href="{{ route('reports.progress') }}" class="od-nav-link {{ request()->routeIs('reports.progress') ? 'active' : '' }}" data-tone="green" title="Stage Progress Report">
+                    <span class="od-nav-icon"><i class="bi bi-graph-up-arrow"></i></span>
+                    <span>Progress Report</span>
                 </a>
                 @if($navUser->isAdministrator())
                     <a href="{{ route('users.index') }}" class="od-nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" data-tone="indigo" title="Users & Site Access">

@@ -968,36 +968,53 @@ body {
     transform: translateY(-2px);
 }
 
-.od-stat-card.tone-primary { border-color: rgba(79, 70, 229, 0.16); }
-.od-stat-card.tone-primary::before { background: radial-gradient(circle, rgba(79, 70, 229, 0.16), transparent 68%); }
-.od-stat-card.tone-indigo { border-color: rgba(99, 102, 241, 0.16); }
-.od-stat-card.tone-indigo::before { background: radial-gradient(circle, rgba(99, 102, 241, 0.16), transparent 68%); }
-.od-stat-card.tone-purple { border-color: rgba(168, 85, 247, 0.16); }
-.od-stat-card.tone-purple::before { background: radial-gradient(circle, rgba(168, 85, 247, 0.16), transparent 68%); }
-.od-stat-card.tone-teal { border-color: rgba(20, 184, 166, 0.16); }
-.od-stat-card.tone-teal::before { background: radial-gradient(circle, rgba(20, 184, 166, 0.15), transparent 68%); }
-.od-stat-card.tone-success { border-color: rgba(22, 163, 74, 0.16); }
-.od-stat-card.tone-success::before { background: radial-gradient(circle, rgba(22, 163, 74, 0.14), transparent 68%); }
+.od-stat-card[class*="tone-"] {
+    --od-stat-tone: var(--od-primary);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: linear-gradient(135deg, var(--od-primary), var(--od-secondary));
+}
+
+.od-stat-card.tone-primary { --od-stat-tone: #4f46e5; background: linear-gradient(135deg, #4f46e5, #6366f1); }
+.od-stat-card.tone-indigo { --od-stat-tone: #6366f1; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.od-stat-card.tone-purple { --od-stat-tone: #8b5cf6; background: linear-gradient(135deg, #8b5cf6, #d946ef); }
+.od-stat-card.tone-teal { --od-stat-tone: #0d9488; background: linear-gradient(135deg, #14b8a6, #10b981); }
 .od-stat-card.tone-cyan,
-.od-stat-card.tone-info { border-color: rgba(6, 182, 212, 0.16); }
-.od-stat-card.tone-cyan::before,
-.od-stat-card.tone-info::before { background: radial-gradient(circle, rgba(6, 182, 212, 0.15), transparent 68%); }
-.od-stat-card.tone-green { border-color: rgba(16, 185, 129, 0.16); }
-.od-stat-card.tone-green::before { background: radial-gradient(circle, rgba(16, 185, 129, 0.15), transparent 68%); }
+.od-stat-card.tone-info { --od-stat-tone: #0891b2; background: linear-gradient(135deg, #06b6d4, #22d3ee); }
+.od-stat-card.tone-green { --od-stat-tone: #059669; background: linear-gradient(135deg, #10b981, #84cc16); }
+.od-stat-card.tone-success { --od-stat-tone: #16a34a; background: linear-gradient(135deg, #16a34a, #10b981); }
 .od-stat-card.tone-amber,
-.od-stat-card.tone-warning { border-color: rgba(245, 158, 11, 0.18); }
-.od-stat-card.tone-amber::before,
-.od-stat-card.tone-warning::before { background: radial-gradient(circle, rgba(245, 158, 11, 0.15), transparent 68%); }
+.od-stat-card.tone-warning { --od-stat-tone: #d97706; background: linear-gradient(135deg, #f59e0b, #f97316); }
 .od-stat-card.tone-coral,
-.od-stat-card.tone-danger { border-color: rgba(249, 115, 115, 0.16); }
-.od-stat-card.tone-coral::before,
-.od-stat-card.tone-danger::before { background: radial-gradient(circle, rgba(249, 115, 115, 0.14), transparent 68%); }
-.od-stat-card.tone-blue { border-color: rgba(59, 130, 246, 0.16); }
-.od-stat-card.tone-blue::before { background: radial-gradient(circle, rgba(59, 130, 246, 0.14), transparent 68%); }
-.od-stat-card.tone-violet { border-color: rgba(139, 92, 246, 0.16); }
-.od-stat-card.tone-violet::before { background: radial-gradient(circle, rgba(139, 92, 246, 0.14), transparent 68%); }
-.od-stat-card.tone-orange { border-color: rgba(249, 115, 22, 0.16); }
-.od-stat-card.tone-orange::before { background: radial-gradient(circle, rgba(249, 115, 22, 0.14), transparent 68%); }
+.od-stat-card.tone-danger { --od-stat-tone: #dc2626; background: linear-gradient(135deg, #f97373, #fb7185); }
+.od-stat-card.tone-blue { --od-stat-tone: #2563eb; background: linear-gradient(135deg, #3b82f6, #06b6d4); }
+.od-stat-card.tone-violet { --od-stat-tone: #7c3aed; background: linear-gradient(135deg, #8b5cf6, #a855f7); }
+.od-stat-card.tone-orange { --od-stat-tone: #ea580c; background: linear-gradient(135deg, #f97316, #f59e0b); }
+
+.od-stat-card[class*="tone-"]::before {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 68%);
+}
+
+.od-stat-card[class*="tone-"] .od-stat-label {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.od-stat-card[class*="tone-"] .od-stat-value {
+    color: #ffffff;
+}
+
+.od-stat-card[class*="tone-"] .od-stat-meta {
+    color: rgba(255, 255, 255, 0.9);
+    border-top-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.od-stat-card[class*="tone-"] .od-stat-meta :is(span, a, strong, small, div) {
+    color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.od-stat-card[class*="tone-"] .od-stat-meta a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
 
 .od-stat-icon {
     width: 48px;
@@ -1026,6 +1043,13 @@ body {
 .od-stat-icon.tone-blue { background: linear-gradient(135deg, #3b82f6, #06b6d4); color: #ffffff; border: none; }
 .od-stat-icon.tone-violet { background: linear-gradient(135deg, #8b5cf6, #a855f7); color: #ffffff; border: none; }
 .od-stat-icon.tone-orange { background: linear-gradient(135deg, #f97316, #f59e0b); color: #ffffff; border: none; }
+
+.od-stat-card .od-stat-icon {
+    background: #ffffff;
+    color: var(--od-stat-tone, var(--od-primary));
+    border: none;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+}
 
 .od-stat-label {
     font-size: 0.72rem;
@@ -1944,16 +1968,36 @@ textarea.form-control {
     color: var(--od-text-main);
 }
 
-.od-attention-card.tone-warning { border-color: rgba(245, 158, 11, 0.2); }
-.od-attention-card.tone-warning::after { background: radial-gradient(circle, rgba(245, 158, 11, 0.14), transparent 68%); }
-.od-attention-card.tone-danger { border-color: rgba(239, 68, 68, 0.2); }
-.od-attention-card.tone-danger::after { background: radial-gradient(circle, rgba(239, 68, 68, 0.13), transparent 68%); }
-.od-attention-card.tone-info { border-color: rgba(2, 132, 199, 0.2); }
-.od-attention-card.tone-info::after { background: radial-gradient(circle, rgba(2, 132, 199, 0.13), transparent 68%); }
-.od-attention-card.tone-primary { border-color: rgba(79, 70, 229, 0.2); }
-.od-attention-card.tone-primary::after { background: radial-gradient(circle, rgba(79, 70, 229, 0.13), transparent 68%); }
-.od-attention-card.tone-success { border-color: rgba(16, 185, 129, 0.2); }
-.od-attention-card.tone-success::after { background: radial-gradient(circle, rgba(16, 185, 129, 0.12), transparent 68%); }
+.od-attention-card[class*="tone-"] {
+    --od-attention-tone: var(--od-primary);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: linear-gradient(135deg, var(--od-primary), var(--od-secondary));
+    color: #ffffff;
+}
+
+.od-attention-card.tone-primary { --od-attention-tone: #4f46e5; background: linear-gradient(135deg, #4f46e5, #6366f1); }
+.od-attention-card.tone-indigo { --od-attention-tone: #6366f1; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.od-attention-card.tone-purple { --od-attention-tone: #8b5cf6; background: linear-gradient(135deg, #8b5cf6, #d946ef); }
+.od-attention-card.tone-teal { --od-attention-tone: #0d9488; background: linear-gradient(135deg, #14b8a6, #10b981); }
+.od-attention-card.tone-cyan,
+.od-attention-card.tone-info { --od-attention-tone: #0891b2; background: linear-gradient(135deg, #06b6d4, #22d3ee); }
+.od-attention-card.tone-green { --od-attention-tone: #059669; background: linear-gradient(135deg, #10b981, #84cc16); }
+.od-attention-card.tone-success { --od-attention-tone: #16a34a; background: linear-gradient(135deg, #16a34a, #10b981); }
+.od-attention-card.tone-amber,
+.od-attention-card.tone-warning { --od-attention-tone: #d97706; background: linear-gradient(135deg, #f59e0b, #f97316); }
+.od-attention-card.tone-coral,
+.od-attention-card.tone-danger { --od-attention-tone: #dc2626; background: linear-gradient(135deg, #f97373, #fb7185); }
+.od-attention-card.tone-blue { --od-attention-tone: #2563eb; background: linear-gradient(135deg, #3b82f6, #06b6d4); }
+.od-attention-card.tone-violet { --od-attention-tone: #7c3aed; background: linear-gradient(135deg, #8b5cf6, #a855f7); }
+.od-attention-card.tone-orange { --od-attention-tone: #ea580c; background: linear-gradient(135deg, #f97316, #f59e0b); }
+
+.od-attention-card[class*="tone-"]::after {
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 68%);
+}
+
+.od-attention-card[class*="tone-"] .text-muted {
+    color: rgba(255, 255, 255, 0.85) !important;
+}
 
 .od-attention-icon {
     width: 46px;
@@ -1967,11 +2011,12 @@ textarea.form-control {
     box-shadow: 0 8px 18px rgba(32, 42, 68, 0.1);
 }
 
-.od-attention-card.tone-warning .od-attention-icon { background: linear-gradient(135deg, #f59e0b, #f97316); color: #ffffff; }
-.od-attention-card.tone-danger .od-attention-icon { background: linear-gradient(135deg, #f97373, #fb7185); color: #ffffff; }
-.od-attention-card.tone-info .od-attention-icon { background: linear-gradient(135deg, #06b6d4, #22d3ee); color: #ffffff; }
-.od-attention-card.tone-primary .od-attention-icon { background: linear-gradient(135deg, #4f46e5, #8b5cf6); color: #ffffff; }
-.od-attention-card.tone-success .od-attention-icon { background: linear-gradient(135deg, #14b8a6, #10b981); color: #ffffff; }
+.od-attention-card[class*="tone-"] .od-attention-icon {
+    background: #ffffff;
+    color: var(--od-attention-tone, var(--od-primary));
+    border: none;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+}
 
 .od-attention-count {
     font-size: 1.55rem;

@@ -202,3 +202,20 @@ test('upper roles can access ledgers', function (): void {
         ->get('/utilizations/ledger')
         ->assertOk();
 });
+
+test('progress report is accessible to upper roles only', function (): void {
+    // HOD
+    $this->actingAs(roleUser('farhan.ali@odconstruction.local'))
+        ->get('/reports/progress')
+        ->assertOk();
+
+    // Administrator
+    $this->actingAs(roleUser('admin@mail.com'))
+        ->get('/reports/progress')
+        ->assertOk();
+
+    // Site Manager - forbidden
+    $this->actingAs(roleUser('tariq.m@odconstruction.local'))
+        ->get('/reports/progress')
+        ->assertForbidden();
+});

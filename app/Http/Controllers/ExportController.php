@@ -8,6 +8,7 @@ use App\Models\PhaseTimeline;
 use App\Models\Project;
 use App\Models\Site;
 use App\Models\SiteRequest;
+use App\Models\SiteStage;
 use App\Models\User;
 use App\Models\Utilization;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -149,6 +150,20 @@ class ExportController extends Controller
                         $p->budget, $p->expenses, $p->status,
                     ])->all(),
                 'projects',
+            ],
+            'progress' => [
+                ['Site Code', 'Site Name', 'Project', 'Stage', 'Status', 'Progress %', 'Planned Days', 'Started', 'Planned End', 'Actual End', 'Delay Days', 'Delay Reason', 'Delay Acknowledged'],
+                SiteStage::with('site.project')
+                    ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                    ->orderBy('site_id')->orderBy('stage_order')->get()
+                    ->map(fn (SiteStage $s): array => [
+                        $s->site?->code, $s->site?->name, $s->site?->project?->name, $s->label,
+                        $s->status, $s->progress, $s->planned_duration_days,
+                        $s->started_at?->toDateString(), $s->planned_end_date?->toDateString(),
+                        $s->completed_at?->toDateString(), $s->delay_days,
+                        $s->delay_reason, $s->delay_acknowledged_at?->toDateTimeString(),
+                    ])->all(),
+                'stage-progress',
             ],
             default => abort(404),
         };

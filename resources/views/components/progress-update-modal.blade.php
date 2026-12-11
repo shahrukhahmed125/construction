@@ -2,6 +2,7 @@
     'sites' => [],
     'fixedSiteId' => null,
     'modalId' => 'progressUpdateModal',
+    'stageOptions' => null,
 ])
 
 @php
@@ -13,6 +14,16 @@
             $key => ['status' => $stage['status'] ?? 'not_started', 'progress' => (int) ($stage['progress'] ?? 0), 'label' => $stage['label'] ?? $key],
         ])->all(),
     ])->values();
+
+    $stageOptions = $stageOptions ?? \App\Models\SiteStage::configuredStages();
+    $orderedStages = collect($stageOptions)
+        ->map(fn ($meta, string $key): array => [
+            'key' => $key,
+            'label' => is_array($meta) ? ($meta['label'] ?? $key) : (string) $meta,
+            'order' => is_array($meta) ? (int) ($meta['order'] ?? 0) : 0,
+        ])
+        ->sortBy('order')
+        ->values();
 @endphp
 
 <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
@@ -50,10 +61,9 @@
                         <div class="col-md-6">
                             <label class="form-label required" for="{{ $modalId }}_stage">Stage</label>
                             <select id="{{ $modalId }}_stage" name="stage" class="form-select" required>
-                                <option value="2d_design">1. 2D Design</option>
-                                <option value="3d_design">2. 3D Design</option>
-                                <option value="boq">3. Bill of Quantities (BOQ)</option>
-                                <option value="construction">4. Construction</option>
+                                @foreach($orderedStages as $stageOption)
+                                    <option value="{{ $stageOption['key'] }}">{{ $stageOption['order'] }}. {{ $stageOption['label'] }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -117,14 +127,34 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     modalEl.addEventListener('show.bs.modal', (event) => {
-        const triggerSiteId = event.relatedTarget?.getAttribute('data-site-id');
+        const related = event.relatedTarget;
+        const triggerSiteId = related?.getAttribute('data-site-id');
+        const triggerSiteLabel = related?.getAttribute('data-site-label');
+        const triggerStageKey = related?.getAttribute('data-stage-key');
+
         if (siteSelect && triggerSiteId) {
-            siteSelect.value = triggerSiteId;
+            const hasOption = [...siteSelect.options].some((option) => option.value === String(triggerSiteId));
+            if (!hasOption) {
+                siteSelect.add(new Option(triggerSiteLabel || `Site #${triggerSiteId}`, String(triggerSiteId), true, true));
+            }
+            siteSelect.value = String(triggerSiteId);
+            if (window.jQuery) {
+                jQuery(siteSelect).trigger('change');
+            }
+        }
+        if (stageSelect && triggerStageKey && [...stageSelect.options].some((option) => option.value === triggerStageKey)) {
+            stageSelect.value = triggerStageKey;
         }
         fillStageDefaults();
     });
 
     stageSelect?.addEventListener('change', fillStageDefaults);
-    siteSelect?.addEventListener('change', fillStageDefaults);
+    if (siteSelect) {
+        if (window.jQuery) {
+            jQuery(siteSelect).on('change', fillStageDefaults);
+        } else {
+            siteSelect.addEventListener('change', fillStageDefaults);
+        }
+    }
 });
 </script>

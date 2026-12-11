@@ -22,6 +22,8 @@ class StageHistory extends Model
         'user_id',
         'actor',
         'remarks',
+        'delay_days',
+        'is_delay_alert',
     ];
 
     /**
@@ -33,6 +35,8 @@ class StageHistory extends Model
             'from_progress' => 'integer',
             'to_progress' => 'integer',
             'created_at' => 'datetime:Y-m-d H:i',
+            'delay_days' => 'integer',
+            'is_delay_alert' => 'boolean',
         ];
     }
 

@@ -73,11 +73,20 @@ class SiteController extends Controller
             'site' => $site,
             'canManage' => $request->user()->canManageProjects(),
             'siteStages' => $site->stages->map(static fn (SiteStage $stage): array => [
+                'stage_id' => $stage->id,
                 'key' => $stage->stage,
                 'label' => $stage->label,
                 'status' => $stage->status,
                 'progress' => $stage->progress,
                 'date_label' => $stage->date_label,
+                'planned_duration_days' => $stage->planned_duration_days,
+                'started_at' => $stage->started_at?->toDateString(),
+                'planned_end_date' => $stage->planned_end_date?->toDateString(),
+                'completed_at' => $stage->completed_at?->toDateString(),
+                'is_overdue' => $stage->is_overdue,
+                'delay_days' => $stage->delay_days,
+                'delay_reason' => $stage->delay_reason,
+                'delay_acknowledged_at' => $stage->delay_acknowledged_at?->toDateTimeString(),
             ])->all(),
             'siteLogs' => $site->dailyLogs->take(5),
             'siteTimelines' => $site->timelines,
@@ -94,9 +103,14 @@ class SiteController extends Controller
         abort_unless($request->user()->canManageProjects(), 403);
         abort_unless($request->user()->canAccessSite($id), 403);
 
+        $site = Site::with('project', 'stages')->findOrFail($id);
+        $site->ensureStages();
+        $site->load('stages');
+
         return view('sites.edit', [
-            'site' => Site::with('project')->findOrFail($id),
+            'site' => $site,
             'users' => User::orderBy('name')->get(['id', 'name', 'role']),
+            'stageDurations' => $site->stages->pluck('planned_duration_days', 'stage')->all(),
         ]);
     }
 
@@ -119,6 +133,8 @@ class SiteController extends Controller
             'start_date' => ['nullable', 'date'],
             'status' => ['required', 'string', Rule::in(Setting::list('sites.statuses'))],
             'description' => ['nullable', 'string', 'max:5000'],
+            'stage_durations' => ['nullable', 'array'],
+            'stage_durations.*' => ['nullable', 'integer', 'min:1', 'max:365'],
         ]);
 
         if ($validator->fails()) {
@@ -127,6 +143,14 @@ class SiteController extends Controller
 
         try {
             $site->update($validator->validated());
+
+            // Sync stage durations if provided
+            if ($request->has('stage_durations')) {
+                $durations = collect($request->input('stage_durations', []))
+                    ->map(fn ($days) => $days !== null && $days !== '' ? (int) $days : null)
+                    ->all();
+                $site->syncStageDurations($durations);
+            }
 
             return redirect()
                 ->route('sites.show', $site->id)

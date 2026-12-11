@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Utilization;
 use App\Support\DashboardStats;
 use App\Support\OperationalCharts;
+use App\Support\StageDelayAlert;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -113,6 +114,7 @@ class DashboardController extends Controller
             'canSubmitOperational' => $user->canSubmitOperational(),
             'adminStats' => $adminStats,
             'roleFocus' => $roleFocus,
+            'delayAlerts' => StageDelayAlert::forUser($user),
         ]);
     }
 }

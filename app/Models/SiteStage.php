@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -63,6 +64,11 @@ class SiteStage extends Model
         'status',
         'progress',
         'completed_at',
+        'planned_duration_days',
+        'started_at',
+        'planned_end_date',
+        'delay_reason',
+        'delay_acknowledged_at',
     ];
 
     /**
@@ -73,6 +79,10 @@ class SiteStage extends Model
         return [
             'progress' => 'integer',
             'completed_at' => 'date:Y-m-d',
+            'planned_duration_days' => 'integer',
+            'started_at' => 'date:Y-m-d',
+            'planned_end_date' => 'date:Y-m-d',
+            'delay_acknowledged_at' => 'datetime',
         ];
     }
 
@@ -96,6 +106,48 @@ class SiteStage extends Model
                 'completed' => 'Done',
                 default => 'Pending',
             };
+        });
+    }
+
+    public function stageHistories(): HasMany
+    {
+        return $this->hasMany(StageHistory::class);
+    }
+
+    protected function elapsedDays(): Attribute
+    {
+        return Attribute::get(function (): int {
+            if ($this->started_at === null) {
+                return 0;
+            }
+
+            return (int) Carbon::parse($this->started_at)->diffInDays(now());
+        });
+    }
+
+    protected function isOverdue(): Attribute
+    {
+        return Attribute::get(function (): bool {
+            if ($this->planned_duration_days === null || $this->started_at === null) {
+                return false;
+            }
+
+            if ($this->status === 'completed' || $this->delay_acknowledged_at !== null) {
+                return false;
+            }
+
+            return $this->elapsed_days > $this->planned_duration_days;
+        });
+    }
+
+    protected function delayDays(): Attribute
+    {
+        return Attribute::get(function (): int {
+            if (! $this->is_overdue) {
+                return 0;
+            }
+
+            return $this->elapsed_days - $this->planned_duration_days;
         });
     }
 }

@@ -619,4 +619,62 @@
     </div>
 </div>
 @endif
+
+{{-- Stage Delay Alert Popup --}}
+@if(isset($delayAlerts) && $delayAlerts->isNotEmpty())
+<div class="modal fade" id="delayAlertModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom bg-warning bg-opacity-10">
+                <h5 class="modal-title fw-bold fs-6">
+                    <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                    Stage Delay Alert
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-3">
+                    The following stages have exceeded their planned duration. Please acknowledge each delay by providing a reason.
+                </p>
+                <div class="d-flex flex-column gap-3">
+                    @foreach($delayAlerts as $alert)
+                        <div class="border rounded-3 p-3" style="background: var(--od-bg-subtle);">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <div class="fw-semibold">{{ $alert->site->name }} ({{ $alert->site->code }})</div>
+                                    <div class="text-muted small">{{ $alert->label }}</div>
+                                </div>
+                                <span class="badge bg-danger">+{{ $alert->delay_days }} days</span>
+                            </div>
+                            <div class="small text-muted mb-2">
+                                Planned: {{ $alert->planned_duration_days }} days | Elapsed: {{ $alert->elapsed_days }} days | Started: {{ $alert->started_at?->toDateString() ?? '—' }}
+                            </div>
+                            <form action="{{ route('stages.acknowledge-delay', $alert->id) }}" method="post" class="d-flex flex-column gap-2">
+                                @csrf
+                                <textarea name="delay_reason" class="form-control" rows="2" placeholder="Reason for delay (required)..." required maxlength="2000"></textarea>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-sm btn-primary">Acknowledge Delay</button>
+                                    <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Remind Me Later</button>
+                                </div>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var delayModal = document.getElementById('delayAlertModal');
+        if (delayModal) {
+            var modal = new bootstrap.Modal(delayModal);
+            modal.show();
+        }
+    });
+</script>
+@endpush
+@endif
 @endsection

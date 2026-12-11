@@ -93,8 +93,10 @@ class Site extends Model
 
     /**
      * Ensure the four default lifecycle stages exist for this site.
+     *
+     * @param  array<string, int>|null  $durations  Optional map of stage key => planned_duration_days
      */
-    public function ensureStages(): void
+    public function ensureStages(?array $durations = null): void
     {
         $existing = $this->stages()->pluck('stage')->all();
 
@@ -106,8 +108,26 @@ class Site extends Model
                     'stage_order' => $meta['order'],
                     'status' => 'not_started',
                     'progress' => 0,
+                    'planned_duration_days' => $durations[$key] ?? null,
                 ]);
             }
+        }
+
+        $this->unsetRelation('stages');
+        $this->load('stages');
+    }
+
+    /**
+     * Sync planned duration days for existing stages.
+     *
+     * @param  array<string, int|null>  $durations  Map of stage key => planned_duration_days (null to clear)
+     */
+    public function syncStageDurations(array $durations): void
+    {
+        foreach ($durations as $stageKey => $days) {
+            $this->stages()
+                ->where('stage', $stageKey)
+                ->update(['planned_duration_days' => $days]);
         }
 
         $this->unsetRelation('stages');

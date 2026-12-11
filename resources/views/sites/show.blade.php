@@ -55,7 +55,14 @@
         </button>
         <a href="{{ route('stages.index') }}" class="btn btn-sm btn-light border">All Stages</a>
     </x-slot:actions>
-    <x-stage-stepper :stages="$siteStages" />
+    <x-stage-stepper
+        :stages="$siteStages"
+        :site-id="$site->id"
+        :site-code="$site->code"
+        :site-name="$site->name"
+        update-modal-id="siteProgressModal"
+        delay-modal-id="siteDelayAckModal"
+    />
 </x-card>
 
 <div class="row g-3 mb-4">
@@ -132,6 +139,57 @@
     </div>
 </div>
 
+{{-- Stage Schedule with Durations --}}
+<x-card title="Stage Schedule & Duration Tracking" subtitle="Planned vs. actual stage timelines with delay alerts" class="mb-4">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Stage</th>
+                    <th>Status</th>
+                    <th>Progress</th>
+                    <th>Planned Duration</th>
+                    <th>Started</th>
+                    <th>Planned End</th>
+                    <th>Actual End</th>
+                    <th class="text-end">Delay</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($siteStages as $stage)
+                    <tr class="{{ $stage['is_overdue'] ? 'table-danger' : '' }}">
+                        <td class="fw-semibold">{{ $stage['label'] }}</td>
+                        <td><x-status-badge :status="$stage['status']" /></td>
+                        <td class="tabular-nums">{{ $stage['progress'] }}%</td>
+                        <td class="text-muted">{{ $stage['planned_duration_days'] ? $stage['planned_duration_days'].' days' : '—' }}</td>
+                        <td class="text-nowrap">{{ $stage['started_at'] ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $stage['planned_end_date'] ?? '—' }}</td>
+                        <td class="text-nowrap">{{ $stage['completed_at'] ?? '—' }}</td>
+                        <td class="text-end">
+                            @if($stage['is_overdue'])
+                                <span class="badge bg-danger">+{{ $stage['delay_days'] }} days</span>
+                                @if($stage['delay_reason'])
+                                    <div class="small text-muted mt-1">{{ \Illuminate\Support\Str::limit($stage['delay_reason'], 50) }}</div>
+                                @endif
+                            @elseif($stage['delay_acknowledged_at'])
+                                <span class="badge bg-warning text-dark">Acknowledged</span>
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @if(collect($siteStages)->contains('is_overdue', true))
+        <div class="alert alert-warning d-flex align-items-center gap-2 mb-0 mt-3">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>One or more stages are overdue. Please review and acknowledge delay reasons.</span>
+        </div>
+    @endif
+</x-card>
+
 {{-- Site Activities, Daily Progress & History --}}
 <div class="row g-3">
     <div class="col-12 col-lg-7">
@@ -189,4 +247,5 @@
 @endphp
 
 <x-progress-update-modal :sites="$progressSites" :fixed-site-id="$site->id" modal-id="siteProgressModal" />
+<x-delay-acknowledge-modal modal-id="siteDelayAckModal" />
 @endsection
