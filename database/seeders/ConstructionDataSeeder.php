@@ -36,7 +36,7 @@ class ConstructionDataSeeder extends Seeder
         $hod->update(['is_protected' => true]);
         $tariq = $this->user('Tariq Mahmood', 'tariq.m@odconstruction.local', 'ERP-USR-118', '+92 301 7788990', 'Site Manager', 'Site Operations', 'Site Manager', true, false);
         $bilal = $this->user('Bilal Qureshi', 'bilal.q@odconstruction.local', 'ERP-USR-125', '+92 333 9988776', 'Site Manager', 'Site Operations', 'Site Manager', true, false);
-        $imran = $this->user('Imran Khalid', 'imran.k@odconstruction.local', 'ERP-USR-140', '+92 345 5544332', 'Site Supervisor', 'Field Supervision', 'Site Supervisor', false, false);
+        $imran = $this->user('Imran Khalid', 'imran.k@odconstruction.local', 'ERP-USR-140', '+92 345 5544332', 'Site Manager', 'Field Supervision', 'Site Manager', false, false);
 
         if ($admin !== null) {
             $admin->update([

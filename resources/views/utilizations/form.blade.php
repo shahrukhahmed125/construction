@@ -5,6 +5,7 @@
 @section('content')
 @php
     $isEdit = $utilization !== null;
+    $isSiteManager = auth()->user()->isSiteManager();
     $formAction = $isEdit ? route('utilizations.update', $utilization['id']) : route('utilizations.store');
     $breadcrumbs = [['label' => 'Utilizations', 'url' => route('utilizations.index')]];
     if ($isEdit) {
@@ -35,13 +36,14 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="util_demand" class="form-label required">Linked Demand</label>
-                        <select id="util_demand" name="demand_id" class="form-select" required>
+                        @php
+                            $selDemandId = old('demand_id', $utilization?->demand_id);
+                        @endphp
+                        <select id="util_demand" name="demand_id" class="form-select" data-remote="demands" required>
                             <option value="">Select approved demand...</option>
-                            @foreach($demands as $demand)
-                                <option value="{{ $demand['id'] }}" @selected((string) old('demand_id', $utilization?->demand_id) === (string) $demand['id'])>
-                                    {{ $demand['code'] }} — {{ $demand['site_name'] }} ({{ $demand['project_name'] }})
-                                </option>
-                            @endforeach
+                            @if($selDemandId)
+                                <option value="{{ $selDemandId }}" selected>Loading...</option>
+                            @endif
                         </select>
                         <div class="form-text">Site and project are derived automatically from the demand.</div>
                     </div>
@@ -54,14 +56,16 @@
                         <input id="util_amount" type="number" step="any" min="0" name="total_amount" class="form-control tabular-nums" value="{{ old('total_amount', $utilization?->getRawOriginal('total_amount')) }}" required>
                         <div class="form-text">Overridden by the line-item total when items are added.</div>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <label for="util_status" class="form-label required">Status</label>
-                        <select id="util_status" name="status" class="form-select" required>
-                            @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'closed' => 'Closed'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('status', $utilization?->getRawOriginal('status') ?? 'pending') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @if(! $isSiteManager)
+                        <div class="col-12 col-md-6">
+                            <label for="util_status" class="form-label required">Status</label>
+                            <select id="util_status" name="status" class="form-select" required>
+                                @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'closed' => 'Closed'] as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('status', $utilization?->getRawOriginal('status') ?? 'pending') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-12">
                         <label for="util_desc" class="form-label">Description</label>
                         <textarea id="util_desc" name="description" rows="3" class="form-control" maxlength="5000" placeholder="Utilization notes and justification...">{{ old('description', $utilization?->getRawOriginal('description')) }}</textarea>
@@ -172,30 +176,9 @@
 </form>
 @endsection
 
-@php
-    $demandsJson = $demands->map(static fn ($demand): array => [
-        'id' => $demand->id,
-        'code' => $demand->code,
-        'site_name' => $demand->site_name,
-        'project_name' => $demand->project_name,
-        'amount' => (float) $demand->amount,
-        'approved_amount' => $demand->approved_amount === null ? null : (float) $demand->approved_amount,
-        'wallet_amount' => (float) $demand->wallet_amount,
-        'payment_mode' => $demand->payment_mode,
-        'status' => $demand->status,
-        'utilized' => (float) ($demand->utilized_sum ?? 0),
-        'items' => $demand->items->map(static fn ($item): array => [
-            'head' => $item->getRawOriginal('head'),
-            'vendor' => $item->getRawOriginal('vendor'),
-            'amount' => (float) $item->getRawOriginal('amount'),
-        ])->values()->all(),
-    ])->values();
-@endphp
-
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const demands = @json($demandsJson);
     const select = document.getElementById('util_demand');
     const card = document.getElementById('demandPreviewCard');
     const body = document.getElementById('demandPreviewBody');
@@ -208,8 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }[ch]));
     const fmt = (value) => 'PKR ' + Number(value || 0).toLocaleString('en-US');
 
-    const render = () => {
-        const demand = demands.find((entry) => entry.id === parseInt(select.value, 10));
+    const render = (demand) => {
         if (!demand) {
             card.classList.add('d-none');
             return;
@@ -251,8 +233,46 @@ document.addEventListener('DOMContentLoaded', () => {
         card.classList.remove('d-none');
     };
 
-    select.addEventListener('change', render);
-    render();
+    const fetchDetails = async (demandId) => {
+        if (!demandId) {
+            render(null);
+            return;
+        }
+
+        try {
+            const response = await fetch(`{{ url('/demands') }}/${demandId}/details`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error('Failed to load demand details');
+            }
+            const data = await response.json();
+            render(data);
+
+            // Update the Select2 option text if it was a placeholder
+            const option = select.querySelector(`option[value="${demandId}"]`);
+            if (option && option.textContent === 'Loading...') {
+                option.textContent = `${data.code} — ${data.site_name} (${data.project_name}) [${data.status}]`;
+            }
+        } catch (error) {
+            console.error('Error fetching demand details:', error);
+            render(null);
+        }
+    };
+
+    if (window.jQuery) {
+        window.jQuery(select).on('change', () => {
+            fetchDetails(select.value);
+        });
+    } else {
+        select.addEventListener('change', () => {
+            fetchDetails(select.value);
+        });
+    }
+
+    if (select.value) {
+        fetchDetails(select.value);
+    }
 });
 </script>
 @endpush

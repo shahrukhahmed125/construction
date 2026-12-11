@@ -14,24 +14,28 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$project['status']" />
-        <a href="{{ route('projects.edit', $project['id']) }}" class="btn btn-light border">
-            <i class="bi bi-pencil"></i> Edit
-        </a>
-        <form action="{{ route('projects.destroy', $project['id']) }}" method="post" class="d-inline">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-light border text-danger"
-                data-confirm="Delete project {{ $project['name'] }}? This also removes all its sites, logs, requests, demands and utilizations."
-                data-confirm-title="Delete Project" data-confirm-label="Delete" data-confirm-tone="danger">
-                <i class="bi bi-trash"></i> Delete
+        @if(auth()->user()->canManageProjects() && auth()->user()->canAccessProject($project['id']))
+            <a href="{{ route('projects.edit', $project['id']) }}" class="btn btn-light border">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+            <form action="{{ route('projects.destroy', $project['id']) }}" method="post" class="d-inline">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-light border text-danger"
+                    data-confirm="Delete project {{ $project['name'] }}? This also removes all its sites, logs, requests, demands and utilizations."
+                    data-confirm-title="Delete Project" data-confirm-label="Delete" data-confirm-tone="danger">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </form>
+            <button type="button" class="btn btn-light border" data-bs-toggle="modal" data-bs-target="#addProjectSiteModal">
+                <i class="bi bi-building-add"></i> Add Site
             </button>
-        </form>
-        <button type="button" class="btn btn-light border" data-bs-toggle="modal" data-bs-target="#addProjectSiteModal">
-            <i class="bi bi-building-add"></i> Add Site
-        </button>
-        <a href="{{ route('projects.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> New Project
-        </a>
+        @endif
+        @if(auth()->user()->canManageProjects())
+            <a href="{{ route('projects.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Project
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -90,9 +94,11 @@
     <div class="col-12 col-lg-8" id="project-sites">
         <x-card title="Project Sites" subtitle="All operational sites belonging to {{ $project['name'] }}" :noPadding="true" class="h-100">
             <x-slot:actions>
-                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addProjectSiteModal">
-                    <i class="bi bi-plus-lg"></i> Add Site
-                </button>
+                @if(auth()->user()->canManageProjects() && auth()->user()->canAccessProject($project['id']))
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addProjectSiteModal">
+                        <i class="bi bi-plus-lg"></i> Add Site
+                    </button>
+                @endif
             </x-slot:actions>
             <div class="od-table-wrap">
                 <table class="table od-table">
@@ -168,6 +174,25 @@
                     <div class="mb-3">
                         <label for="modal_site_location" class="form-label">Location / Plot</label>
                         <input id="modal_site_location" type="text" name="location" class="form-control" placeholder="Plot / Sector" maxlength="255">
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="modal_site_supervisor" class="form-label">Site Supervisor</label>
+                            <select id="modal_site_supervisor" name="supervisor_id" class="form-select">
+                                <option value="">Unassigned</option>
+                                @foreach($supervisors as $user)
+                                    <option value="{{ $user->id }}">{{ $user->name }} ({{ $user->role }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="modal_site_start" class="form-label">Commencement Date</label>
+                            <input id="modal_site_start" type="date" name="start_date" class="form-control">
+                        </div>
+                    </div>
+                    <div class="mb-3 mt-3">
+                        <label for="modal_site_desc" class="form-label">Description</label>
+                        <textarea id="modal_site_desc" name="description" rows="2" class="form-control" placeholder="Site scope or special conditions..." maxlength="5000"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">

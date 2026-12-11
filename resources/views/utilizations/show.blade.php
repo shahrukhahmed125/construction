@@ -13,18 +13,20 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$utilization['status']" />
-        <a href="{{ route('utilizations.edit', $utilization['id']) }}" class="btn btn-light border">
-            <i class="bi bi-pencil"></i> Edit
-        </a>
-        <form action="{{ route('utilizations.destroy', $utilization['id']) }}" method="post" class="d-inline">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-light border text-danger"
-                data-confirm="Delete utilization {{ $utilization['code'] }}? This cannot be undone."
-                data-confirm-title="Delete Utilization" data-confirm-label="Delete" data-confirm-tone="danger">
-                <i class="bi bi-trash"></i> Delete
-            </button>
-        </form>
+        @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+            <a href="{{ route('utilizations.edit', $utilization['id']) }}" class="btn btn-light border">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+            <form action="{{ route('utilizations.destroy', $utilization['id']) }}" method="post" class="d-inline">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-light border text-danger"
+                    data-confirm="Delete utilization {{ $utilization['code'] }}? This cannot be undone."
+                    data-confirm-title="Delete Utilization" data-confirm-label="Delete" data-confirm-tone="danger">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </form>
+        @endif
         <a href="{{ route('utilizations.index') }}" class="btn btn-light border">Back to Utilizations</a>
     </x-slot:actions>
 </x-page-header>

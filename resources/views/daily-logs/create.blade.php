@@ -25,13 +25,15 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="site_id" class="form-label required">Construction Site</label>
-                        <select id="site_id" name="site_id" class="form-select" required>
+                        @php
+                            $selSiteId = old('site_id', request('site_id'));
+                            $selSite = $selSiteId ? collect($sites)->firstWhere('id', (int) $selSiteId) : null;
+                        @endphp
+                        <select id="site_id" name="site_id" class="form-select" data-remote="sites" required>
                             <option value="">Select assigned site...</option>
-                            @foreach($sites as $site)
-                                <option value="{{ $site['id'] }}" @selected((string) request('site_id') === (string) $site['id'])>
-                                    {{ $site['code'] }} — {{ $site['name'] }}
-                                </option>
-                            @endforeach
+                            @if($selSite)
+                                <option value="{{ $selSite['id'] }}" selected>{{ $selSite['code'] }} — {{ $selSite['name'] }}</option>
+                            @endif
                         </select>
                     </div>
 
@@ -65,7 +67,7 @@
 
             {{-- Base64 Media Uploader --}}
             <x-card title="Photos & Videos (Base64 Capture)" subtitle="Supports JPG, PNG, WEBP (max 5 MB) and MP4, WEBM, MOV (max 25 MB).">
-                <div data-media-uploader data-max-image-mb="5" data-max-video-mb="25">
+                <div data-media-uploader @foreach(\App\Support\UploadPolicy::dataAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
                     <div class="alert alert-danger py-2 small d-none" data-upload-error></div>
 
                     <div class="od-dropzone mb-3" data-dropzone>
@@ -96,6 +98,9 @@
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary" data-loading-text="Submitting Log...">
                         <i class="bi bi-check2-circle"></i> Submit Daily Report
+                    </button>
+                    <button type="submit" name="submit_mode" value="draft" class="btn btn-light border" data-loading-text="Saving Draft...">
+                        <i class="bi bi-save"></i> Save as Draft
                     </button>
                     <a href="{{ route('daily-logs.index') }}" class="btn btn-light border">Cancel</a>
                 </div>

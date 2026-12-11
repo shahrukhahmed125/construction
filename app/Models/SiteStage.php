@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class SiteStage extends Model
 {
@@ -18,6 +19,41 @@ class SiteStage extends Model
         'boq' => ['label' => 'Bill of Quantities (BOQ)', 'order' => 3],
         'construction' => ['label' => 'Construction', 'order' => 4],
     ];
+
+    /**
+     * Lifecycle stages configured in System Settings (falls back to STAGES).
+     *
+     * @return array<string, array{label: string, order: int}>
+     */
+    public static function configuredStages(): array
+    {
+        $items = Setting::get('stages.items', []);
+
+        if (! is_array($items) || $items === []) {
+            return static::STAGES;
+        }
+
+        $stages = [];
+        $order = 1;
+
+        foreach ($items as $item) {
+            if (is_array($item)) {
+                $label = trim((string) ($item['label'] ?? ''));
+                $key = trim((string) ($item['key'] ?? '')) ?: Str::slug($label, '_');
+            } else {
+                $label = trim((string) $item);
+                $key = Str::slug($label, '_');
+            }
+
+            if ($label === '' || $key === '') {
+                continue;
+            }
+
+            $stages[$key] = ['label' => $label, 'order' => $order++];
+        }
+
+        return $stages !== [] ? $stages : static::STAGES;
+    }
 
     protected $fillable = [
         'site_id',

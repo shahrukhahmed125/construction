@@ -25,22 +25,24 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="req_site" class="form-label required">Construction Site</label>
-                        <select id="req_site" name="site_id" class="form-select" required>
+                        @php
+                            $selSiteId = old('site_id', request('site_id'));
+                            $selSite = $selSiteId ? collect($sites)->firstWhere('id', (int) $selSiteId) : null;
+                        @endphp
+                        <select id="req_site" name="site_id" class="form-select" data-remote="sites" required>
                             <option value="">Select site...</option>
-                            @foreach($sites as $site)
-                                <option value="{{ $site['id'] }}" @selected((string) request('site_id') === (string) $site['id'])>
-                                    {{ $site['code'] }} — {{ $site['name'] }}
-                                </option>
-                            @endforeach
+                            @if($selSite)
+                                <option value="{{ $selSite['id'] }}" selected>{{ $selSite['code'] }} — {{ $selSite['name'] }}</option>
+                            @endif
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="req_category" class="form-label required">Category</label>
                         <select id="req_category" name="category" class="form-select" required>
-                            <option value="Equipment">Equipment</option>
-                            <option value="Technical RFI">Technical RFI</option>
-                            <option value="Safety">Safety</option>
-                            <option value="Manpower">Manpower</option>
+                            <option value="">Select category...</option>
+                            @foreach(\App\Models\Setting::list('requests.categories') as $category)
+                                <option value="{{ $category }}">{{ $category }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-12 col-md-8">
@@ -50,10 +52,9 @@
                     <div class="col-12 col-md-4">
                         <label for="req_priority" class="form-label">Priority</label>
                         <select id="req_priority" name="priority" class="form-select" required>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="urgent">Urgent</option>
-                            <option value="low">Low</option>
+                            @foreach(\App\Models\Setting::list('requests.priorities') as $priority)
+                                <option value="{{ $priority }}" @selected($priority === 'medium')>{{ \Illuminate\Support\Str::headline($priority) }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-12">
@@ -65,7 +66,7 @@
 
             {{-- Supporting Attachments Dropzone --}}
             <x-card title="Supporting Attachments" subtitle="Supports PDF, JPG, PNG, WEBP (max 5 MB images, 10 MB PDF).">
-                <div data-media-uploader data-allow-pdf="true" data-max-image-mb="5" data-max-doc-mb="10">
+                <div data-media-uploader @foreach(\App\Support\UploadPolicy::dataAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
                     <div class="alert alert-danger py-2 small d-none" data-upload-error></div>
 
                     <div class="od-dropzone mb-3" data-dropzone>

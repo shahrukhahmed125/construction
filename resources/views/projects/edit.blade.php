@@ -70,16 +70,16 @@
                         <label for="proj_department" class="form-label required">Department Type</label>
                         <select id="proj_department" name="department" class="form-select" required>
                             <option value="">Select department...</option>
-                            @foreach(['government' => 'Government Department', 'semi-government' => 'Semi-Government Department', 'private' => 'Private Department'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('department', $project->getRawOriginal('department')) === $value)>{{ $label }}</option>
+                            @foreach(\App\Models\Setting::list('projects.departments') as $value)
+                                <option value="{{ $value }}" @selected(old('department', $project->getRawOriginal('department')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="proj_status" class="form-label required">Project Status</label>
                         <select id="proj_status" name="status" class="form-select" required>
-                            @foreach(['planned' => 'Planned', 'active' => 'Active', 'on-hold' => 'On Hold', 'completed' => 'Completed', 'cancelled' => 'Cancelled'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('status', $project->getRawOriginal('status')) === $value)>{{ $label }}</option>
+                            @foreach(\App\Models\Setting::list('projects.statuses') as $value)
+                                <option value="{{ $value }}" @selected(old('status', $project->getRawOriginal('status')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
                             @endforeach
                         </select>
                     </div>

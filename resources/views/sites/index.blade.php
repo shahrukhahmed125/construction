@@ -17,33 +17,39 @@
         <a href="{{ route('stages.index') }}" class="btn btn-light border">
             <i class="bi bi-diagram-3"></i> Stage Matrix
         </a>
-        <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Log Daily Progress
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('export.csv', 'sites') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitDailyLogs())
+            <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Log Daily Progress
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
 <x-card :noPadding="true">
     <x-table-toolbar tableSelector="#sitesTable" searchPlaceholder="Search site code, name, city, ERP project..." :summary="count($sites) . ' sites'">
         <x-slot:filters>
-            <select class="form-select form-select-sm w-auto" data-filter-select="project" aria-label="Filter by project">
+            <select class="form-select form-select-sm w-auto" data-filter-select="project" data-od-select2 aria-label="Filter by project">
                 <option value="">All Projects</option>
                 @foreach($projects as $project)
                     <option value="{{ $project['code'] }}">{{ $project['code'] }} — {{ $project['name'] }}</option>
                 @endforeach
             </select>
-            <select class="form-select form-select-sm w-auto" data-filter-select="status" aria-label="Filter by status">
+            <select class="form-select form-select-sm w-auto" data-filter-select="status" data-od-select2 aria-label="Filter by status">
                 <option value="">All Statuses</option>
-                <option value="active">Active</option>
-                <option value="on-hold">On Hold</option>
-                <option value="completed">Completed</option>
+                @foreach(\App\Models\Setting::list('sites.statuses') as $status)
+                    <option value="{{ $status }}">{{ \Illuminate\Support\Str::headline($status) }}</option>
+                @endforeach
             </select>
-            <select class="form-select form-select-sm w-auto" data-filter-select="stage" aria-label="Filter by stage">
+            <select class="form-select form-select-sm w-auto" data-filter-select="stage" data-od-select2 aria-label="Filter by stage">
                 <option value="">All Stages</option>
-                <option value="2D Design">2D Design</option>
-                <option value="3D Design">3D Design</option>
-                <option value="BOQ">BOQ</option>
-                <option value="Construction">Construction</option>
+                @foreach(\App\Models\SiteStage::configuredStages() as $stage)
+                    <option value="{{ $stage['label'] }}">{{ $stage['label'] }}</option>
+                @endforeach
             </select>
         </x-slot:filters>
     </x-table-toolbar>
@@ -87,7 +93,12 @@
                             <a href="{{ route('projects.show', $site['project_id']) }}" class="fw-medium text-decoration-none">{{ $site['project_name'] }}</a>
                             <div class="text-muted small font-mono-code">ERP #{{ $site['erp_project_code'] }}</div>
                         </td>
-                        <td data-card="field">{{ $site['manager_name'] }}</td>
+                        <td data-card="field">
+                            {{ $site['manager_name'] }}
+                            @if($site['supervisor_name'])
+                                <div class="text-muted" style="font-size: 0.72rem;">Sup: {{ $site['supervisor_name'] }}</div>
+                            @endif
+                        </td>
                         <td data-card="pair-a"><span class="od-badge od-badge-neutral">{{ $site['current_stage_label'] }}</span></td>
                         <td data-card="progress" data-sort-value="{{ $site['progress'] }}" style="min-width: 140px;">
                             <div class="od-progress-row">
@@ -101,9 +112,11 @@
                         <td class="text-end od-actions-cell" data-card="actions">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('sites.show', $site['id']) }}" class="btn btn-light border">Monitor</a>
-                                <a href="{{ route('daily-logs.create', ['site_id' => $site['id']]) }}" class="btn btn-light border" title="Add Daily Log">
-                                    <i class="bi bi-journal-plus"></i>
-                                </a>
+                                @if(auth()->user()->canSubmitDailyLogs() && auth()->user()->canAccessSite($site['id']))
+                                    <a href="{{ route('daily-logs.create', ['site_id' => $site['id']]) }}" class="btn btn-light border" title="Add Daily Log">
+                                        <i class="bi bi-journal-plus"></i>
+                                    </a>
+                                @endif
                             </div>
                         </td>
                     </tr>

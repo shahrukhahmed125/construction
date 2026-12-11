@@ -11,9 +11,11 @@
     :breadcrumbs="[['label' => 'Media Gallery']]"
 >
     <x-slot:actions>
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadMediaModal">
-            <i class="bi bi-cloud-upload"></i> Upload Media
-        </button>
+        @if(auth()->user()->canSubmitOperational())
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadMediaModal">
+                <i class="bi bi-cloud-upload"></i> Upload Media
+            </button>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -54,8 +56,10 @@
                                     <i class="bi bi-camera-video position-absolute" style="top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.5rem;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);"></i>
                                 @elseif(!empty($item['thumb']))
                                     <img src="{{ $item['thumb'] }}" alt="{{ $item['filename'] }}">
+                                @elseif($item['media_type'] === 'pdf' && \App\Models\Setting::get('general.placeholder_path'))
+                                    <img src="{{ route('settings.asset', 'placeholder') }}" alt="{{ $item['filename'] }}" style="object-fit: cover;">
                                 @else
-                                    <i class="bi bi-image fs-1"></i>
+                                    <i class="bi bi-{{ $item['media_type'] === 'pdf' ? 'file-earmark-pdf' : 'image' }} fs-1"></i>
                                 @endif
                                 <span class="badge bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2 text-uppercase">{{ $item['media_type'] }}</span>
                                 <span class="badge bg-primary position-absolute bottom-0 end-0 m-2 font-mono-code">{{ $item['size'] }}</span>
@@ -70,15 +74,17 @@
                                 <a href="{{ route('media.download', $item['id']) }}" class="btn btn-sm btn-light border flex-fill" download>
                                     <i class="bi bi-download"></i> Download
                                 </a>
-                                <form action="{{ route('media.destroy', $item['id']) }}" method="post" class="flex-fill">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100"
-                                        data-confirm="Delete media file '{{ $item['filename'] }}'? This cannot be undone."
-                                        data-confirm-title="Delete Media" data-confirm-label="Delete" data-confirm-tone="danger">
-                                        <i class="bi bi-trash"></i> Delete
-                                    </button>
-                                </form>
+                                @if(auth()->user()->canSubmitOperational())
+                                    <form action="{{ route('media.destroy', $item['id']) }}" method="post" class="flex-fill">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger w-100"
+                                            data-confirm="Delete media file '{{ $item['filename'] }}'? This cannot be undone."
+                                            data-confirm-title="Delete Media" data-confirm-label="Delete" data-confirm-tone="danger">
+                                            <i class="bi bi-trash"></i> Delete
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -104,11 +110,12 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label required">Construction Site</label>
-                            <select name="site_id" class="form-select" required>
+                            @php $selMediaSiteId = old('site_id'); $selMediaSite = $selMediaSiteId ? collect($sites)->firstWhere('id', (int) $selMediaSiteId) : null; @endphp
+                            <select name="site_id" class="form-select" data-remote="sites" required>
                                 <option value="">Select site...</option>
-                                @foreach($sites as $site)
-                                    <option value="{{ $site['id'] }}">{{ $site['code'] }} — {{ $site['name'] }}</option>
-                                @endforeach
+                                @if($selMediaSite)
+                                    <option value="{{ $selMediaSite['id'] }}" selected>{{ $selMediaSite['code'] }} — {{ $selMediaSite['name'] }}</option>
+                                @endif
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -121,7 +128,7 @@
                             </select>
                         </div>
                     </div>
-                    <div data-media-uploader data-max-image-mb="5" data-max-video-mb="25">
+                    <div data-media-uploader @foreach(\App\Support\UploadPolicy::dataAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
                         <div class="alert alert-danger py-2 small d-none" data-upload-error></div>
                         <div class="od-dropzone mb-3" data-dropzone>
                             <i class="bi bi-cloud-arrow-up fs-2 text-primary d-block mb-1"></i>

@@ -3,39 +3,51 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\Setting;
 use App\Models\Site;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProjectController extends Controller
 {
     /**
      * Render construction projects listing.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('projects.index', [
-            'projects' => Project::withCount('sites')->withAvg('sites', 'progress')->latest()->get(),
+            'projects' => Project::withCount('sites')->withAvg('sites', 'progress')
+                ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('projects.id', $user->visibleProjectIds() ?: [0]))
+                ->latest()->get(),
         ]);
     }
 
     /**
      * Render construction project creation form.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+
         return view('projects.create');
     }
 
     /**
      * Render construction project edit form.
      */
-    public function edit(int $id): View
+    public function edit(Request $request, int $id): View
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessProject($id), 403);
+
         return view('projects.edit', [
             'project' => Project::findOrFail($id),
         ]);
@@ -46,6 +58,9 @@ class ProjectController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessProject($id), 403);
+
         $project = Project::findOrFail($id);
 
         $validator = Validator::make($request->all(), $this->rules());
@@ -68,8 +83,11 @@ class ProjectController extends Controller
     /**
      * Delete a construction project and its dependent records.
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessProject($id), 403);
+
         $project = Project::withCount('sites')->findOrFail($id);
 
         try {
@@ -89,11 +107,16 @@ class ProjectController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+
         $validator = Validator::make($request->all(), [
             ...$this->rules(),
             'sites' => ['required', 'array', 'min:1'],
             'sites.*.name' => ['required', 'string', 'max:190'],
             'sites.*.location' => ['nullable', 'string', 'max:255'],
+            'sites.*.supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'sites.*.start_date' => ['nullable', 'date'],
+            'sites.*.description' => ['nullable', 'string', 'max:5000'],
         ]);
 
         if ($validator->fails()) {
@@ -134,13 +157,22 @@ class ProjectController extends Controller
     /**
      * Render single construction project overview and its sites.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
+        abort_unless($request->user()->canAccessProject($id), 403);
+
         $project = Project::with(['sites.manager', 'sites.stages'])->findOrFail($id);
+
+        $projectSites = $project->sites;
+        if (! $request->user()->seesAllSites() && ! $request->user()->isProjectManager()) {
+            $allowed = $request->user()->visibleSites()->modelKeys();
+            $projectSites = $projectSites->whereIn('id', $allowed)->values();
+        }
 
         return view('projects.show', [
             'project' => $project,
-            'projectSites' => $project->sites,
+            'projectSites' => $projectSites,
+            'supervisors' => User::whereIn('role', ['Site Manager', 'Administrator'])->orderBy('name')->get(['id', 'name', 'role']),
         ]);
     }
 
@@ -149,11 +181,17 @@ class ProjectController extends Controller
      */
     public function storeSite(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessProject($id), 403);
+
         $project = Project::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:190'],
             'location' => ['nullable', 'string', 'max:255'],
+            'supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'start_date' => ['nullable', 'date'],
+            'description' => ['nullable', 'string', 'max:5000'],
         ]);
 
         if ($validator->fails()) {
@@ -181,6 +219,9 @@ class ProjectController extends Controller
             'code' => 'TMP-'.Str::random(8),
             'name' => $siteData['name'],
             'location' => $siteData['location'] ?? null,
+            'supervisor_id' => $siteData['supervisor_id'] ?? null,
+            'start_date' => $siteData['start_date'] ?? null,
+            'description' => $siteData['description'] ?? null,
             'city' => $project->city,
             'budget' => $budget,
             'progress' => 0,
@@ -208,8 +249,8 @@ class ProjectController extends Controller
             'location' => ['nullable', 'url', 'max:500'],
             'start_date' => ['required', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'department' => ['required', 'string', 'in:government,semi-government,private'],
-            'status' => ['required', 'string', 'in:planned,active,on-hold,completed,cancelled'],
+            'department' => ['required', 'string', Rule::in(Setting::list('projects.departments'))],
+            'status' => ['required', 'string', Rule::in(Setting::list('projects.statuses'))],
             'description' => ['nullable', 'string', 'max:5000'],
             'budget' => ['required', 'numeric', 'min:0'],
         ];

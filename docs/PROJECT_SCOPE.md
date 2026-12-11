@@ -1,4 +1,4 @@
-# OD Construction — Project Scope & User Workflows
+# Construction — Project Scope & User Workflows
 
 > Internal construction-operations suite. Manages the **physical execution** of
 > construction projects — sites, stages, schedules, daily logs, media evidence,
@@ -12,9 +12,7 @@
 | **Administrator** | System admin | Users, access, project setup |
 | **HOD** | Head of Department | Approving site requests & demands |
 | **Project Manager** | PM / portfolio owner | Projects, budgets, overall progress |
-| **Site Manager** | Runs one or more sites | Stage progress, daily ops, requests |
-| **Site Supervisor** | Field supervisor | Daily logs, site media, on-ground status |
-| **Site Staff** | Field crew | View-only mostly, assigned sites |
+| **Site Manager** | Runs one or more sites | Stage progress, daily ops, daily logs, requests, site media, on-ground status |
 
 ---
 
@@ -37,7 +35,7 @@
 3. **Every site automatically gets 4 stages**
    `2D Design → 3D Design → BOQ → Construction` — no manual setup needed.
 
-### Phase 2 — Execution (Site Manager / Site Supervisor)
+### Phase 2 — Execution (Site Manager)
 
 4. **Site Manager updates stage progress** (from `/stages`, project page, or site page)
    - Picks site + stage → sets status (`not_started` → `in_progress` →
@@ -55,7 +53,7 @@
    - System derives: variance days (+/-), status badge (on-track / delayed /
      completed), and the approved-vs-actual comparison bar.
 
-6. **Site Supervisor submits daily progress** (`/daily-logs/create`)
+6. **Site Manager submits daily progress** (`/daily-logs/create`)
    - Picks site, report date, title, supervisor name, worker count,
      work summary.
    - Attaches photos/videos/PDFs — client-side validates type & size

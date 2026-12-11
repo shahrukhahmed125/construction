@@ -11,9 +11,16 @@
     :breadcrumbs="[['label' => 'Phase Timelines']]"
 >
     <x-slot:actions>
-        <a href="{{ route('timelines.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Add Phase
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('export.csv', 'timelines') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canManageProjects())
+            <a href="{{ route('timelines.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Add Phase
+            </a>
+        @endif
         <div class="d-flex flex-wrap align-items-center gap-3 small text-muted border rounded-3 px-3 py-2" style="background-color: var(--od-bg-surface);">
             <span class="d-inline-flex align-items-center gap-1"><span class="rounded-1 d-inline-block" style="width:14px;height:6px;background:#94a3b8;"></span> Approved</span>
             <span class="d-inline-flex align-items-center gap-1"><span class="rounded-1 d-inline-block" style="width:14px;height:6px;background:var(--od-primary);"></span> On Track</span>
@@ -25,7 +32,7 @@
 <x-card :noPadding="true">
     <x-table-toolbar tableSelector="#timelinesTable" searchPlaceholder="Search phase, site, variance reason..." :summary="count($phases) . ' phases'">
         <x-slot:filters>
-            <select class="form-select form-select-sm w-auto" data-filter-select="status" aria-label="Filter by timeline status">
+            <select class="form-select form-select-sm w-auto" data-filter-select="status" data-od-select2 aria-label="Filter by timeline status">
                 <option value="">All Statuses</option>
                 <option value="on-track">On Track</option>
                 <option value="delayed">Delayed</option>
@@ -56,6 +63,9 @@
                         <td>
                             <div class="fw-semibold">{{ $phase['phase_name'] }}</div>
                             <div class="text-muted small">{{ $phase['site_name'] }}</div>
+                            @if($phase['site_stage'])
+                                <span class="od-badge od-badge-neutral" style="font-size: 0.65rem;">{{ $phase['site_stage']->label }}</span>
+                            @endif
                         </td>
                         <td class="small text-nowrap">
                             <div>Start: <strong>{{ $phase['approved_start_date'] ?? '—' }}</strong></div>
@@ -90,19 +100,23 @@
                         </td>
                         <td><x-status-badge :status="$phase['status']" /></td>
                         <td class="text-end text-nowrap od-actions-cell">
-                            <a href="{{ route('timelines.edit', $phase['id']) }}" class="btn btn-sm btn-light border" title="Edit">
-                                <i class="bi bi-pencil"></i>
-                            </a>
-                            <form action="{{ route('timelines.destroy', $phase['id']) }}" method="post" class="d-inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger"
-                                    data-confirm="Delete phase timeline '{{ $phase['phase_name'] }}'?"
-                                    data-confirm-title="Delete Phase" data-confirm-label="Delete" data-confirm-tone="danger"
-                                    title="Delete">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
+                            @if(auth()->user()->canManageProjects() || auth()->user()->canUpdatePhaseActuals() || auth()->user()->isManagement())
+                                <a href="{{ route('timelines.edit', $phase['id']) }}" class="btn btn-sm btn-light border" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            @endif
+                            @if(auth()->user()->canManageProjects())
+                                <form action="{{ route('timelines.destroy', $phase['id']) }}" method="post" class="d-inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Delete phase timeline '{{ $phase['phase_name'] }}'?"
+                                        data-confirm-title="Delete Phase" data-confirm-label="Delete" data-confirm-tone="danger"
+                                        title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

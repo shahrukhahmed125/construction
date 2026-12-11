@@ -27,13 +27,15 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="site_id" class="form-label required">Construction Site</label>
-                        <select id="site_id" name="site_id" class="form-select" required>
+                        @php
+                            $selSiteId = old('site_id', $log->site_id);
+                            $selSite = $selSiteId ? collect($sites)->firstWhere('id', (int) $selSiteId) : null;
+                        @endphp
+                        <select id="site_id" name="site_id" class="form-select" data-remote="sites" required>
                             <option value="">Select site...</option>
-                            @foreach($sites as $site)
-                                <option value="{{ $site['id'] }}" @selected((string) old('site_id', $log->site_id) === (string) $site['id'])>
-                                    {{ $site['code'] }} — {{ $site['name'] }}
-                                </option>
-                            @endforeach
+                            @if($selSite)
+                                <option value="{{ $selSite['id'] }}" selected>{{ $selSite['code'] }} — {{ $selSite['name'] }}</option>
+                            @endif
                         </select>
                     </div>
 
@@ -77,6 +79,11 @@
                     <button type="submit" class="btn btn-primary" data-loading-text="Saving Changes...">
                         <i class="bi bi-check-lg"></i> Save Changes
                     </button>
+                    @if(in_array($log['status'], ['draft', 'returned'], true))
+                        <button type="submit" name="submit_mode" value="draft" class="btn btn-light border" data-loading-text="Saving Draft...">
+                            <i class="bi bi-save"></i> Save as Draft
+                        </button>
+                    @endif
                     <a href="{{ route('daily-logs.show', $log['id']) }}" class="btn btn-light border">Cancel</a>
                 </div>
             </x-card>

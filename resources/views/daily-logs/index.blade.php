@@ -11,16 +11,23 @@
     :breadcrumbs="[['label' => 'Daily Progress Logs']]"
 >
     <x-slot:actions>
-        <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Submit Daily Report
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('export.csv', 'daily-logs') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitDailyLogs())
+            <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Submit Daily Report
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
 <x-card :noPadding="true">
     <x-table-toolbar tableSelector="#dailyLogsTable" searchPlaceholder="Search report title, site, supervisor, work summary..." :summary="count($logs) . ' reports'">
         <x-slot:filters>
-            <select class="form-select form-select-sm w-auto" data-filter-select="site" aria-label="Filter by site">
+            <select class="form-select form-select-sm w-auto" data-filter-select="site" data-od-select2 aria-label="Filter by site">
                 <option value="">All Sites</option>
                 @foreach($siteOptions as $siteName)
                     <option value="{{ $siteName }}">{{ $siteName }}</option>
@@ -37,7 +44,8 @@
                     <th>Report Title &amp; Summary</th>
                     <th>Site</th>
                     <th>Supervisor</th>
-                    <th><button type="button" class="od-sort-btn" data-sort-col="4">Workers <i class="bi bi-arrow-down-up small"></i></button></th>
+                    <th>Status</th>
+                    <th><button type="button" class="od-sort-btn" data-sort-col="5">Workers <i class="bi bi-arrow-down-up small"></i></button></th>
                     <th>Media</th>
                     <th class="text-end">Action</th>
                 </tr>
@@ -63,6 +71,7 @@
                             <div>{{ $log['supervisor_name'] }}</div>
                             <div class="text-muted" style="font-size: 0.72rem;">By {{ $log['reported_by'] }}</div>
                         </td>
+                        <td><x-status-badge :status="$log['status']" /></td>
                         <td data-sort-value="{{ $log['worker_count'] }}" class="tabular-nums fw-semibold">{{ $log['worker_count'] }}</td>
                         <td>
                             <span class="od-badge od-badge-neutral">
@@ -72,30 +81,32 @@
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('daily-logs.show', $log['id']) }}" class="btn btn-light border">View</a>
-                                <a href="{{ route('daily-logs.edit', $log['id']) }}" class="btn btn-light border" title="Edit Report">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <form action="{{ route('daily-logs.destroy', $log['id']) }}" method="post" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-light border text-danger" title="Delete Report"
-                                        data-confirm="Delete daily report '{{ $log['title'] }}'? Its attachments will also be removed."
-                                        data-confirm-title="Delete Report" data-confirm-label="Delete" data-confirm-tone="danger">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if($log['status'] !== 'verified' && (auth()->id() === $log['user_id'] || auth()->user()->canVerifyDailyLogs()))
+                                    <a href="{{ route('daily-logs.edit', $log['id']) }}" class="btn btn-light border" title="Edit Report">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form action="{{ route('daily-logs.destroy', $log['id']) }}" method="post" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-light border text-danger" title="Delete Report"
+                                            data-confirm="Delete daily report '{{ $log['title'] }}'? Its attachments will also be removed."
+                                            data-confirm-title="Delete Report" data-confirm-label="Delete" data-confirm-tone="danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7">
+                        <td colspan="8">
                             <x-empty-state icon="bi-journal-text" title="No progress logs found" description="Create a daily progress report for your assigned site." />
                         </td>
                     </tr>
                 @endforelse
                 <tr data-filter-empty class="d-none">
-                    <td colspan="7">
+                    <td colspan="8">
                         <x-empty-state icon="bi-search" title="No matching reports" description="Adjust your search keyword or site filter." />
                     </td>
                 </tr>

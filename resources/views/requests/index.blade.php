@@ -11,9 +11,16 @@
     :breadcrumbs="[['label' => 'Site Requests']]"
 >
     <x-slot:actions>
-        <a href="{{ route('requests.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> New Site Request
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('export.csv', 'requests') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitOperational())
+            <a href="{{ route('requests.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Site Request
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -69,7 +76,7 @@
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('requests.show', $req['id']) }}" class="btn btn-light border">Review</a>
-                                @if($req['status'] === 'pending')
+                                @if($req['status'] === 'pending' && auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
                                     <a href="{{ route('requests.edit', $req['id']) }}" class="btn btn-light border" title="Edit Request">
                                         <i class="bi bi-pencil"></i>
                                     </a>

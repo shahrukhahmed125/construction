@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Models\DailyLog;
+use App\Models\Demand;
 use App\Models\PhaseTimeline;
 use App\Models\SiteRequest;
+use App\Models\Utilization;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,9 +30,16 @@ class AppServiceProvider extends ServiceProvider
 
             if (! auth()->check()) {
                 $view->with('topbarNotifications', collect());
+                $view->with('pendingApprovalsBadge', 0);
 
                 return;
             }
+
+            $view->with('pendingApprovalsBadge', auth()->user()->canApproveOperationally()
+                ? SiteRequest::where('status', 'pending')->count()
+                    + Demand::where('status', 'pending')->count()
+                    + Utilization::where('status', 'pending')->count()
+                : 0);
 
             $notifications = collect();
 

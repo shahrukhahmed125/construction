@@ -77,19 +77,17 @@
                         <label for="proj_department" class="form-label required">Department Type</label>
                         <select id="proj_department" name="department" class="form-select" required>
                             <option value="">Select department...</option>
-                            <option value="government">Government Department</option>
-                            <option value="semi-government">Semi-Government Department</option>
-                            <option value="private">Private Department</option>
+                            @foreach(\App\Models\Setting::list('projects.departments') as $department)
+                                <option value="{{ $department }}">{{ \Illuminate\Support\Str::headline($department) }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="proj_status" class="form-label required">Project Status</label>
                         <select id="proj_status" name="status" class="form-select" required>
-                            <option value="planned">Planned</option>
-                            <option value="active" selected>Active</option>
-                            <option value="on-hold">On Hold</option>
-                            <option value="completed">Completed</option>
-                            <option value="cancelled">Cancelled</option>
+                            @foreach(\App\Models\Setting::list('projects.statuses') as $status)
+                                <option value="{{ $status }}" @selected($status === 'active')>{{ \Illuminate\Support\Str::headline($status) }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-12">

@@ -1,5 +1,5 @@
 /**
- * OD Construction — Base64 Photo & Video Uploader (Vanilla JS)
+ * Construction — Base64 Photo & Video Uploader (Vanilla JS)
  * Validates MIME types & sizes, generates client-side previews, and binds base64 payloads.
  */
 document.addEventListener('DOMContentLoaded', () => {
@@ -17,6 +17,9 @@ function setupMediaUploader(root) {
     const maxVideoBytes = Number(root.getAttribute('data-max-video-mb') || 25) * 1024 * 1024;
     const maxDocBytes = Number(root.getAttribute('data-max-doc-mb') || 10) * 1024 * 1024;
     const allowPdf = root.getAttribute('data-allow-pdf') === 'true';
+    const allowPhotos = root.getAttribute('data-allow-photos') !== 'false';
+    const allowVideos = root.getAttribute('data-allow-videos') !== 'false';
+    const maxFiles = Number(root.getAttribute('data-max-files') || 10);
     const allowedImages = ['image/jpeg', 'image/png', 'image/webp'];
     const allowedVideos = ['video/mp4', 'video/webm', 'video/quicktime'];
     const allowedDocs = allowPdf ? ['application/pdf'] : [];
@@ -37,9 +40,18 @@ function setupMediaUploader(root) {
     const handleFiles = (fileList) => {
         showError('');
         Array.from(fileList).forEach((file) => {
+            if (items.length >= maxFiles) {
+                showError(`Maximum ${maxFiles} files per upload.`);
+                return;
+            }
             const isImage = allowedImages.includes(file.type);
             const isVideo = allowedVideos.includes(file.type);
             const isPdf = allowedDocs.includes(file.type);
+
+            if ((isImage && !allowPhotos) || (isVideo && !allowVideos)) {
+                showError(`This file type is disabled in System Settings: ${file.name}.`);
+                return;
+            }
 
             if (!isImage && !isVideo && !isPdf) {
                 const allowedLabel = allowPdf ? 'PDF, JPG, PNG, WEBP' : 'JPG, PNG, WEBP, MP4, WEBM, MOV';

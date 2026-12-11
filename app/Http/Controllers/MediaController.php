@@ -6,23 +6,32 @@ use App\Models\DailyLog;
 use App\Models\MediaAttachment;
 use App\Models\Site;
 use App\Support\MediaStore;
+use App\Support\UploadPolicy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class MediaController extends Controller
 {
     /**
      * Render site media gallery.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+        $siteIds = $user->seesAllSites() ? null : $user->visibleSites()->modelKeys();
+
         return view('media.index', [
-            'mediaItems' => MediaAttachment::with('site', 'dailyLog', 'siteRequest', 'user')->latest()->get(),
-            'sites' => Site::with('project')->orderBy('name')->get(),
-            'logs' => DailyLog::with('site')->latest('report_date')->limit(50)->get(),
+            'mediaItems' => MediaAttachment::with('site', 'dailyLog', 'siteRequest', 'user')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                ->latest()->get(),
+            'sites' => $user->visibleSites(),
+            'logs' => DailyLog::with('site')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
+                ->latest('report_date')->limit(50)->get(),
         ]);
     }
 
@@ -31,12 +40,14 @@ class MediaController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
         $validator = Validator::make($request->all(), [
             'site_id' => ['required', 'integer', 'exists:sites,id'],
             'daily_log_id' => ['nullable', 'integer', 'exists:daily_logs,id'],
-            'media_base64' => ['required', 'array', 'min:1', 'max:10'],
-            'media_base64.*.data' => ['required', 'string', 'max:35000000'],
-            'media_base64.*.type' => ['required', 'string', 'in:photo,video,pdf'],
+            'media_base64' => ['required', 'array', 'min:1', 'max:'.UploadPolicy::maxFiles()],
+            'media_base64.*.data' => ['required', 'string', 'max:'.UploadPolicy::maxBase64Length()],
+            'media_base64.*.type' => ['required', 'string', Rule::in(UploadPolicy::types())],
             'media_base64.*.name' => ['nullable', 'string', 'max:255'],
             'media_base64.*.mime' => ['nullable', 'string', 'max:100'],
         ]);
@@ -46,6 +57,10 @@ class MediaController extends Controller
         }
 
         $validated = $validator->validated();
+
+        if (! $request->user()->canAccessSite((int) $validated['site_id'])) {
+            return back()->with('error', 'You are not authorized to upload media for this site.')->withInput($request->except('media_base64'));
+        }
 
         if (! empty($validated['daily_log_id'])) {
             $logSiteId = DailyLog::whereKey($validated['daily_log_id'])->value('site_id');
@@ -72,9 +87,10 @@ class MediaController extends Controller
     /**
      * Stream a media attachment inline for in-browser playback/preview.
      */
-    public function file(int $id): Response
+    public function file(Request $request, int $id): Response
     {
         $attachment = MediaAttachment::findOrFail($id);
+        $this->authorizeAttachmentAccess($request, $attachment);
         $binary = $this->decodedBinary($attachment);
 
         $filename = trim((string) ($attachment->filename ?: 'media'));
@@ -91,9 +107,10 @@ class MediaController extends Controller
     /**
      * Download a media attachment's decoded binary payload.
      */
-    public function download(int $id): Response
+    public function download(Request $request, int $id): Response
     {
         $attachment = MediaAttachment::findOrFail($id);
+        $this->authorizeAttachmentAccess($request, $attachment);
         $binary = $this->decodedBinary($attachment);
 
         $filename = trim((string) ($attachment->filename ?: 'media-attachment'));
@@ -104,6 +121,19 @@ class MediaController extends Controller
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Content-Length' => (string) strlen($binary),
         ]);
+    }
+
+    /**
+     * Ensure the user may access media belonging to the attachment's site.
+     */
+    private function authorizeAttachmentAccess(Request $request, MediaAttachment $attachment): void
+    {
+        abort_unless(
+            $request->user()->seesAllSites()
+                || $request->user()->canAccessSite((int) $attachment->site_id)
+                || $attachment->user_id === $request->user()->id,
+            403
+        );
     }
 
     /**
@@ -125,9 +155,11 @@ class MediaController extends Controller
     /**
      * Delete a media attachment.
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
         $attachment = MediaAttachment::findOrFail($id);
+        abort_unless($request->user()->canSubmitOperational(), 403);
+        $this->authorizeAttachmentAccess($request, $attachment);
 
         try {
             $filename = $attachment->filename;

@@ -1,5 +1,5 @@
 /**
- * OD Construction — Chart.js Initializers (Vanilla JS)
+ * Construction — Chart.js Initializers (Vanilla JS)
  * Reads structured JSON from data-* attributes so Blade templates contain no inline scripts.
  */
 document.addEventListener('DOMContentLoaded', () => {

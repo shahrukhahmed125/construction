@@ -19,6 +19,10 @@
         'suspended' => ['class' => 'od-badge-danger', 'label' => 'Suspended'],
         'closed' => ['class' => 'od-badge-neutral', 'label' => 'Closed'],
         'not-started' => ['class' => 'od-badge-neutral', 'label' => 'Not Started'],
+        'draft' => ['class' => 'od-badge-neutral', 'label' => 'Draft'],
+        'submitted' => ['class' => 'od-badge-info', 'label' => 'Submitted'],
+        'verified' => ['class' => 'od-badge-success', 'label' => 'Verified'],
+        'returned' => ['class' => 'od-badge-warning', 'label' => 'Returned'],
     ];
     $badge = $map[$normalized] ?? ['class' => 'od-badge-neutral', 'label' => ucwords(str_replace(['-', '_'], ' ', (string) $status))];
 @endphp

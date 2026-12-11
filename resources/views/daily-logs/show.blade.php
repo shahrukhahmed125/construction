@@ -12,10 +12,13 @@
     ]"
 >
     <x-slot:actions>
-        <a href="{{ route('daily-logs.edit', $log['id']) }}" class="btn btn-light border">
-            <i class="bi bi-pencil"></i> Edit
-        </a>
-        <form action="{{ route('daily-logs.destroy', $log['id']) }}" method="post" class="d-inline">
+        @if($log['status'] !== 'verified' && (auth()->id() === $log['user_id'] || auth()->user()->canVerifyDailyLogs()))
+            <a href="{{ route('daily-logs.edit', $log['id']) }}" class="btn btn-light border">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+        @endif
+        @if($log['status'] !== 'verified' && (auth()->id() === $log['user_id'] || auth()->user()->canVerifyDailyLogs()))
+            <form action="{{ route('daily-logs.destroy', $log['id']) }}" method="post" class="d-inline">
             @csrf
             @method('DELETE')
             <button type="submit" class="btn btn-light border text-danger"
@@ -23,7 +26,8 @@
                 data-confirm-title="Delete Report" data-confirm-label="Delete" data-confirm-tone="danger">
                 <i class="bi bi-trash"></i> Delete
             </button>
-        </form>
+            </form>
+        @endif
         <a href="{{ route('sites.show', $log['site_id']) }}" class="btn btn-light border">View Site Hub</a>
         <a href="{{ route('daily-logs.index') }}" class="btn btn-light border">Back to Logs</a>
     </x-slot:actions>
@@ -103,7 +107,55 @@
 
                 <dt class="col-5 text-muted">Reported By</dt>
                 <dd class="col-7 mb-0">{{ $log['reported_by'] }}</dd>
+
+                <dt class="col-5 text-muted">Status</dt>
+                <dd class="col-7 mb-0"><x-status-badge :status="$log['status']" /></dd>
             </dl>
+        </x-card>
+
+        <x-card title="Verification" class="mt-3">
+            @if($log['status'] === 'verified')
+                <dl class="row small gy-2 mb-0">
+                    <dt class="col-5 text-muted">Verified By</dt>
+                    <dd class="col-7 mb-0">{{ $log['verified_by_name'] ?? '—' }}</dd>
+
+                    <dt class="col-5 text-muted">Verified At</dt>
+                    <dd class="col-7 mb-0">{{ $log['verified_at']?->format('M d, Y H:i') ?? '—' }}</dd>
+                </dl>
+            @elseif($log['status'] === 'returned')
+                <div class="alert alert-warning small mb-0 py-2">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>
+                    Returned for correction{{ $log['review_remarks'] ? ': ' . $log['review_remarks'] : '.' }}
+                </div>
+            @else
+                <p class="text-muted small mb-2">Awaiting Site Manager verification.</p>
+            @endif
+
+            @if($log['review_remarks'] && $log['status'] !== 'returned')
+                <div class="text-muted small mt-2"><strong>Remarks:</strong> {{ $log['review_remarks'] }}</div>
+            @endif
+
+            @if($log['status'] === 'submitted' && auth()->user()->canVerifyDailyLogs())
+                <div class="d-grid gap-2 mt-3">
+                    <form action="{{ route('daily-logs.verify', $log['id']) }}" method="post">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-success w-100">
+                            <i class="bi bi-check2-circle"></i> Verify Report
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-sm btn-outline-warning w-100" data-bs-toggle="collapse" data-bs-target="#returnLogForm">
+                        <i class="bi bi-arrow-counterclockwise"></i> Return for Correction
+                    </button>
+                    <div class="collapse" id="returnLogForm">
+                        <form action="{{ route('daily-logs.return', $log['id']) }}" method="post" class="border rounded-3 p-2 mt-1">
+                            @csrf
+                            <label class="form-label small mb-1">Reason for returning <span class="text-danger">*</span></label>
+                            <textarea name="review_remarks" rows="2" class="form-control form-control-sm mb-2" required placeholder="Explain what needs to be corrected..."></textarea>
+                            <button type="submit" class="btn btn-sm btn-warning w-100">Return Report</button>
+                        </form>
+                    </div>
+                </div>
+            @endif
         </x-card>
     </div>
 </div>

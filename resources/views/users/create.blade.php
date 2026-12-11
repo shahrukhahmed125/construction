@@ -129,7 +129,7 @@
                 </div>
             </x-card>
 
-            <x-card title="Role &amp; Permissions" subtitle="Define role and edit/delete capabilities." class="mb-3">
+            <x-card title="Role & Permissions" subtitle="Define role and edit/delete capabilities." class="mb-3">
                 <div class="mb-3">
                     <label for="user_role" class="form-label required">User's Role</label>
                     <select id="user_role" name="role" class="form-select" required>
@@ -141,7 +141,7 @@
                 </div>
 
                 <div class="border-top pt-3">
-                    <div class="fw-semibold small mb-2">Edit &amp; Delete Permissions</div>
+                    <div class="fw-semibold small mb-2">Edit & Delete Permissions</div>
                     <div class="row g-2">
                         <div class="col-6">
                             <div class="form-check form-switch">
@@ -159,7 +159,7 @@
                 </div>
             </x-card>
 
-            <x-card title="Assign Projects &amp; Sites" subtitle="Select multiple projects and authorized sites." class="mb-3" data-cascade-assignment>
+            <x-card title="Assign Projects Sites" subtitle="Select multiple projects and authorized sites." class="mb-3" data-cascade-assignment>
                 <div class="mb-3">
                     <label for="create_project_ids" class="form-label required">Projects</label>
                     <select id="create_project_ids"

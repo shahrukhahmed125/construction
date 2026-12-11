@@ -29,8 +29,6 @@
                 <option value="HOD">HOD</option>
                 <option value="Project Manager">Project Manager</option>
                 <option value="Site Manager">Site Manager</option>
-                <option value="Site Supervisor">Site Supervisor</option>
-                <option value="Site Staff">Site Staff</option>
             </select>
         </x-slot:filters>
     </x-table-toolbar>

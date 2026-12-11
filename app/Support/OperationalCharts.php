@@ -15,32 +15,36 @@ use Illuminate\Support\Carbon;
 class OperationalCharts
 {
     /**
+     * @param  array<int, int>|null  $siteIds  null = org-wide
      * @return array<string, array<string, mixed>>
      */
-    public static function all(): array
+    public static function all(?array $siteIds = null): array
     {
         return [
-            'monthly_trend' => self::monthlyTrend(),
-            'stage_distribution' => self::stageDistribution(),
-            'site_comparison' => self::siteComparison(),
-            'head_breakdown' => self::headBreakdown(),
+            'monthly_trend' => self::monthlyTrend($siteIds),
+            'stage_distribution' => self::stageDistribution($siteIds),
+            'site_comparison' => self::siteComparison($siteIds),
+            'head_breakdown' => self::headBreakdown($siteIds),
         ];
     }
 
     /**
+     * @param  array<int, int>|null  $siteIds
      * @return array<string, mixed>
      */
-    public static function monthlyTrend(): array
+    public static function monthlyTrend(?array $siteIds = null): array
     {
         $months = collect(range(5, 0))->map(fn (int $i): Carbon => now()->subMonths($i)->startOfMonth());
 
         $demandTotals = Demand::where('status', 'approved')
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->where('date', '>=', $months->first())
             ->get(['date', 'amount'])
             ->groupBy(fn (Demand $d): string => Carbon::parse($d->date)->format('Y-m'))
             ->map(fn ($rows): float => (float) $rows->sum('amount'));
 
         $utilizationTotals = Utilization::where('status', 'approved')
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
             ->where('date', '>=', $months->first())
             ->get(['date', 'total_amount'])
             ->groupBy(fn (Utilization $u): string => Carbon::parse($u->date)->format('Y-m'))
@@ -66,9 +70,10 @@ class OperationalCharts
     }
 
     /**
+     * @param  array<int, int>|null  $siteIds
      * @return array<string, mixed>
      */
-    public static function stageDistribution(): array
+    public static function stageDistribution(?array $siteIds = null): array
     {
         $order = ['2D Design', '3D Design', 'Bill of Quantities (BOQ)', 'Construction', 'Completed', 'Not Started'];
         $palette = [
@@ -81,10 +86,12 @@ class OperationalCharts
         ];
 
         $counts = [];
-        Site::with('stages')->get()->each(function (Site $site) use (&$counts): void {
-            $label = $site->current_stage_label;
-            $counts[$label] = ($counts[$label] ?? 0) + 1;
-        });
+        Site::with('stages')
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('sites.id', $siteIds))
+            ->get()->each(function (Site $site) use (&$counts): void {
+                $label = $site->current_stage_label;
+                $counts[$label] = ($counts[$label] ?? 0) + 1;
+            });
 
         $labels = array_values(array_intersect($order, array_keys($counts)));
         $values = array_map(fn (string $label): int => $counts[$label] ?? 0, $labels);
@@ -98,11 +105,14 @@ class OperationalCharts
     }
 
     /**
+     * @param  array<int, int>|null  $siteIds
      * @return array<string, mixed>
      */
-    public static function siteComparison(): array
+    public static function siteComparison(?array $siteIds = null): array
     {
-        $sites = Site::with('timelines')->orderByDesc('progress')->limit(6)->get();
+        $sites = Site::with('timelines')
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('sites.id', $siteIds))
+            ->orderByDesc('progress')->limit(6)->get();
 
         return [
             'labels' => $sites->pluck('name')->all(),
@@ -149,15 +159,17 @@ class OperationalCharts
     }
 
     /**
+     * @param  array<int, int>|null  $siteIds
      * @return array<string, mixed>
      */
-    public static function headBreakdown(): array
+    public static function headBreakdown(?array $siteIds = null): array
     {
         $palette = ['#4f46e5', '#06b6d4', '#a855f7', '#14b8a6', '#f59e0b', '#f97373'];
 
         $rows = UtilizationItem::query()
             ->join('utilizations', 'utilization_items.utilization_id', '=', 'utilizations.id')
             ->where('utilizations.status', 'approved')
+            ->when($siteIds !== null, fn ($q) => $q->whereIn('utilizations.site_id', $siteIds))
             ->groupBy('utilization_items.head')
             ->selectRaw('utilization_items.head, SUM(utilization_items.amount) as total')
             ->orderByDesc('total')

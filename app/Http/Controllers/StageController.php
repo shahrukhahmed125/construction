@@ -17,9 +17,12 @@ class StageController extends Controller
     /**
      * Render construction stages matrix and history.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $sites = Site::with('project', 'stages')->orderBy('name')->get();
+        $user = $request->user();
+        $sites = Site::with('project', 'stages')
+            ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('sites.id', $user->visibleSites()->modelKeys() ?: [0]))
+            ->orderBy('name')->get();
         $sites->each->ensureStages();
 
         return view('stages.index', [
@@ -47,7 +50,7 @@ class StageController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'site_id' => ['required', 'integer', 'exists:sites,id'],
-            'stage' => ['required', 'string', 'in:'.implode(',', array_keys(SiteStage::STAGES))],
+            'stage' => ['required', 'string', 'in:'.implode(',', array_keys(SiteStage::configuredStages()))],
             'status' => ['required', 'string', 'in:not_started,in_progress,under_review,approved,completed,on_hold'],
             'progress' => ['required', 'integer', 'min:0', 'max:100'],
             'remarks' => ['nullable', 'string', 'max:2000'],
@@ -58,6 +61,21 @@ class StageController extends Controller
         }
 
         $validated = $validator->validated();
+        $user = $request->user();
+
+        $requiresApproval = in_array($validated['status'], ['approved', 'completed'], true);
+
+        if ($requiresApproval && ! $user->canApproveStages()) {
+            return back()->with('error', 'Only a Project Manager, HOD or Administrator can approve or complete a stage.');
+        }
+
+        if (! $requiresApproval && ! $user->canUpdatePhaseActuals() && ! $user->isManagement()) {
+            return back()->with('error', 'Your role cannot update construction stages.');
+        }
+
+        if (! $user->canAccessSite((int) $validated['site_id'])) {
+            return back()->with('error', 'You are not authorized to update stages for this site.');
+        }
 
         try {
             $site = Site::findOrFail($validated['site_id']);

@@ -11,12 +11,19 @@
     :breadcrumbs="[['label' => 'Demands']]"
 >
     <x-slot:actions>
-        <a href="{{ route('reports.index') }}" class="btn btn-light border">
-            <i class="bi bi-file-earmark-spreadsheet"></i> Demand Summary
-        </a>
-        <a href="{{ route('demands.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> New Demand
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('demands.ledger') }}" class="btn btn-light border">
+                <i class="bi bi-journal-text"></i> Demand Ledger
+            </a>
+            <a href="{{ route('export.csv', 'demands') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitOperational())
+            <a href="{{ route('demands.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Demand
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -68,18 +75,20 @@
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('demands.show', $demand['id']) }}" class="btn btn-light border">Details</a>
-                                <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border" title="Edit Demand">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <form action="{{ route('demands.destroy', $demand['id']) }}" method="post" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-light border text-danger" title="Delete Demand"
-                                        data-confirm="Delete demand {{ $demand['code'] }}? This cannot be undone."
-                                        data-confirm-title="Delete Demand" data-confirm-label="Delete" data-confirm-tone="danger">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+                                    <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border" title="Edit Demand">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form action="{{ route('demands.destroy', $demand['id']) }}" method="post" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-light border text-danger" title="Delete Demand"
+                                            data-confirm="Delete demand {{ $demand['code'] }}? This cannot be undone."
+                                            data-confirm-title="Delete Demand" data-confirm-label="Delete" data-confirm-tone="danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

@@ -1,5 +1,5 @@
 /**
- * OD Construction — Core UI Controller (Vanilla JS)
+ * Construction — Core UI Controller (Vanilla JS)
  * Handles sidebar drawer, toasts, confirmation modals, table filtering/sorting, and form states.
  */
 document.addEventListener('DOMContentLoaded', () => {
@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initFormLoadingStates();
     initClientTableFilters();
     initClientTableSort();
+    initClientTablePagination();
     initMobileTableCards();
     initBottomNavThumb();
     initMediaGalleryFilters();
@@ -19,6 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initDynamicItemRows();
     initAvatarPreview();
     initUserProjectSiteAssignment();
+    initRemoteSelects();
+    initLocalSelects();
     initFlashToasts();
     initMediaThumbFade();
 });
@@ -257,6 +260,8 @@ function initClientTableFilters() {
             if (countEl) {
                 countEl.textContent = `${visible} of ${rows.length} shown`;
             }
+
+            table.dispatchEvent(new CustomEvent('od:table-updated'));
         };
 
         searchInput?.addEventListener('input', applyFilters);
@@ -306,8 +311,145 @@ function initClientTableSort() {
                 });
 
                 rows.forEach((row) => tbody.appendChild(row));
+                table.dispatchEvent(new CustomEvent('od:table-updated'));
             });
         });
+    });
+}
+
+function initClientTablePagination() {
+    const PAGE_SIZES = [10, 25, 50, 100];
+
+    const isEmptyRow = (row) => {
+        const cells = row.querySelectorAll('td');
+        return cells.length === 1 && cells[0].hasAttribute('colspan');
+    };
+
+    document.querySelectorAll('table.od-table').forEach((table) => {
+        const tbody = table.querySelector('tbody');
+        if (!tbody) {
+            return;
+        }
+
+        const filterRows = Array.from(tbody.querySelectorAll('tr[data-filter-row]'));
+        const allRows = filterRows.length > 0
+            ? filterRows
+            : Array.from(tbody.querySelectorAll('tr')).filter((row) => !isEmptyRow(row));
+
+        const optedIn = table.hasAttribute('data-paginate') || filterRows.length > 0;
+        if (!optedIn || allRows.length === 0) {
+            return;
+        }
+
+        let pageSize = parseInt(table.getAttribute('data-page-size') || '10', 10) || 10;
+        let page = 0;
+
+        const wrap = table.closest('.od-table-wrap') || table.parentElement;
+        const footer = document.createElement('div');
+        footer.className = 'od-paginator';
+        wrap.parentNode.insertBefore(footer, wrap.nextSibling);
+
+        const lengthWrap = document.createElement('div');
+        lengthWrap.className = 'od-pg-length';
+        const lengthLabel = document.createElement('label');
+        lengthLabel.textContent = 'Show ';
+        const lengthSelect = document.createElement('select');
+        lengthSelect.className = 'form-select form-select-sm';
+        [...PAGE_SIZES, 'all'].forEach((size) => {
+            const opt = document.createElement('option');
+            opt.value = size;
+            opt.textContent = size === 'all' ? 'All' : size;
+            lengthSelect.appendChild(opt);
+        });
+        lengthSelect.value = String(pageSize);
+        const entriesLabel = document.createElement('span');
+        entriesLabel.textContent = ' entries';
+        lengthWrap.append(lengthLabel, lengthSelect, entriesLabel);
+
+        const info = document.createElement('div');
+        info.className = 'od-pg-info text-muted small tabular-nums';
+
+        const pagesWrap = document.createElement('div');
+        pagesWrap.className = 'od-pg-pages';
+
+        footer.append(lengthWrap, info, pagesWrap);
+
+        const pageCount = () => {
+            if (pageSize === 'all') {
+                return 1;
+            }
+            return Math.max(1, Math.ceil(visibleRows().length / pageSize));
+        };
+
+        const visibleRows = () => allRows.filter((row) => !row.classList.contains('d-none'));
+
+        const render = () => {
+            const visible = visibleRows();
+            const totalPages = pageCount();
+            page = Math.min(page, totalPages - 1);
+
+            let slice;
+            if (pageSize === 'all') {
+                slice = visible;
+            } else {
+                slice = visible.slice(page * pageSize, (page + 1) * pageSize);
+            }
+            const sliceSet = new Set(slice);
+            allRows.forEach((row) => {
+                row.classList.toggle('od-pg-hide', !sliceSet.has(row));
+            });
+
+            if (visible.length === 0) {
+                info.textContent = 'No records to show';
+            } else {
+                const from = pageSize === 'all' ? 1 : page * pageSize + 1;
+                const to = pageSize === 'all' ? visible.length : Math.min((page + 1) * pageSize, visible.length);
+                info.textContent = `Showing ${from} to ${to} of ${visible.length} entries`;
+            }
+
+            pagesWrap.innerHTML = '';
+            if (totalPages > 1) {
+                const mkBtn = (label, target, disabled, active) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'od-pg-btn' + (active ? ' active' : '');
+                    btn.innerHTML = label;
+                    btn.disabled = disabled;
+                    btn.addEventListener('click', () => {
+                        page = target;
+                        render();
+                    });
+                    return btn;
+                };
+
+                pagesWrap.appendChild(mkBtn('&laquo;', 0, page === 0));
+                pagesWrap.appendChild(mkBtn('&lsaquo;', page - 1, page === 0));
+
+                const windowSize = 7;
+                let start = Math.max(0, Math.min(page - Math.floor(windowSize / 2), totalPages - windowSize));
+                start = Math.max(0, start);
+                const end = Math.min(totalPages, start + windowSize);
+                for (let i = start; i < end; i++) {
+                    pagesWrap.appendChild(mkBtn(String(i + 1), i, false, i === page));
+                }
+
+                pagesWrap.appendChild(mkBtn('&rsaquo;', page + 1, page >= totalPages - 1));
+                pagesWrap.appendChild(mkBtn('&raquo;', totalPages - 1, page >= totalPages - 1));
+            }
+        };
+
+        lengthSelect.addEventListener('change', () => {
+            pageSize = lengthSelect.value === 'all' ? 'all' : parseInt(lengthSelect.value, 10);
+            page = 0;
+            render();
+        });
+
+        table.addEventListener('od:table-updated', () => {
+            page = 0;
+            render();
+        });
+
+        render();
     });
 }
 
@@ -612,6 +754,103 @@ function initAvatarPreview() {
             placeholder?.classList.add('d-none');
         };
         reader.readAsDataURL(file);
+    });
+}
+
+function odSelect2BaseOptions($el) {
+    const $ = window.jQuery;
+    const $modal = $el.closest('.modal');
+    const options = {
+        theme: 'bootstrap-5',
+        width: '100%',
+        dropdownParent: $modal.length ? $modal : $(document.body),
+        placeholder: $el.find('option[value=""]').first().text() || 'Select…',
+        allowClear: !$el.prop('required'),
+    };
+
+    return options;
+}
+
+function odSelect2ApplySizeClasses($el) {
+    const container = $el.next('.select2-container');
+    if (!container.length) {
+        return;
+    }
+    if ($el.hasClass('form-select-sm')) {
+        container.addClass('select2-sm');
+    }
+    if ($el.hasClass('w-auto')) {
+        container.addClass('select2-w-auto');
+    }
+}
+
+function odSelect2Init(selectEl, extraOptions = {}) {
+    const $ = window.jQuery;
+    if (!$ || !$.fn.select2 || selectEl.dataset.select2Id) {
+        return;
+    }
+    const $el = $(selectEl);
+    $el.select2({ ...odSelect2BaseOptions($el), ...extraOptions });
+    odSelect2ApplySizeClasses($el);
+}
+
+window.odSelect2Init = odSelect2Init;
+window.odSelect2Destroy = (selectEl) => {
+    const $ = window.jQuery;
+    if ($ && $.fn.select2 && selectEl && $(selectEl).data('select2')) {
+        $(selectEl).select2('destroy');
+    }
+};
+
+function initRemoteSelects() {
+    const $ = window.jQuery;
+    if (!$ || !$.fn.select2) {
+        return;
+    }
+
+    document.querySelectorAll('select[data-remote]').forEach((selectEl) => {
+        const endpoint = `/select-options/${selectEl.dataset.remote}`;
+
+        odSelect2Init(selectEl, {
+            minimumInputLength: 0,
+            ajax: {
+                url: endpoint,
+                dataType: 'json',
+                delay: 300,
+                cache: true,
+                data: (params) => ({ q: params.term || '', page: params.page || 1 }),
+                processResults: (data, params) => {
+                    params.page = params.page || 1;
+                    return {
+                        results: data.results || [],
+                        pagination: { more: !!(data.pagination && data.pagination.more) },
+                    };
+                },
+                transport: (params, success, failure) => {
+                    $.ajax(params)
+                        .done((data) => success(data))
+                        .fail(() => {
+                            success({
+                                results: [{ id: '', text: 'Search failed — please try again', disabled: true }],
+                                pagination: { more: false },
+                            });
+                        });
+                },
+            },
+            templateResult: (data) => (data.loading ? 'Searching…' : data.text),
+            templateSelection: (data) => data.text,
+            language: {
+                searching: () => 'Searching…',
+                noResults: () => 'No matching records found.',
+                errorLoading: () => 'Search failed — please try again.',
+            },
+        });
+    });
+}
+
+function initLocalSelects() {
+    document.querySelectorAll('select[data-od-select2]:not([data-remote])').forEach((selectEl) => {
+        odSelect2Init(selectEl);
     });
 }
 

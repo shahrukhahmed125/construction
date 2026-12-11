@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Models\Site;
 use App\Models\SiteRequest;
 use App\Support\MediaStore;
@@ -10,35 +11,50 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class SiteRequestController extends Controller
 {
     /**
      * Render site requests listing.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('requests.index', [
-            'requests' => SiteRequest::with('site', 'requester', 'reviewer', 'mediaAttachments')->latest('submitted_at')->get(),
+            'requests' => SiteRequest::with('site', 'requester', 'reviewer', 'mediaAttachments')
+                ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('site_id', $user->visibleSites()->modelKeys() ?: [0]))
+                ->latest('submitted_at')->get(),
         ]);
     }
 
     /**
      * Render new site request form.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
         return view('requests.create', [
-            'sites' => Site::with('project')->orderBy('name')->get(),
+            'sites' => $request->user()->visibleSites(),
         ]);
     }
 
     /**
      * Render site request edit form.
      */
-    public function edit(int $id): View|RedirectResponse
+    public function edit(Request $request, int $id): View|RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return redirect()->route('requests.show', $id)->with('error', 'Site Managers cannot edit requests.');
+        }
+
         $siteRequest = SiteRequest::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $siteRequest->site_id), 403);
 
         if ($siteRequest->status !== 'pending') {
             return redirect()
@@ -46,9 +62,15 @@ class SiteRequestController extends Controller
                 ->with('error', 'Only pending requests can be edited.');
         }
 
+        $sites = $request->user()->visibleSites();
+
+        if (! $sites->contains('id', $siteRequest->site_id)) {
+            $sites->push(Site::with('project')->findOrFail($siteRequest->site_id));
+        }
+
         return view('requests.edit', [
             'requestItem' => $siteRequest,
-            'sites' => Site::with('project')->orderBy('name')->get(),
+            'sites' => $sites,
         ]);
     }
 
@@ -57,7 +79,15 @@ class SiteRequestController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return back()->with('error', 'Site Managers cannot edit requests.');
+        }
+
         $siteRequest = SiteRequest::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $siteRequest->site_id), 403);
 
         if ($siteRequest->status !== 'pending') {
             return back()->with('error', 'Only pending requests can be edited.');
@@ -69,8 +99,14 @@ class SiteRequestController extends Controller
             return back()->withErrors($validator)->withInput();
         }
 
+        $validated = $validator->validated();
+
+        if (! $request->user()->canAccessSite((int) $validated['site_id'])) {
+            return back()->with('error', 'You are not authorized to submit records for this site.')->withInput();
+        }
+
         try {
-            $siteRequest->update($validator->validated());
+            $siteRequest->update($validated);
 
             return redirect()
                 ->route('requests.show', $siteRequest->id)
@@ -83,9 +119,17 @@ class SiteRequestController extends Controller
     /**
      * Delete a pending site request and its attachments.
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return back()->with('error', 'Site Managers cannot delete requests.');
+        }
+
         $siteRequest = SiteRequest::with('mediaAttachments')->findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $siteRequest->site_id), 403);
 
         if ($siteRequest->status !== 'pending') {
             return back()->with('error', 'Only pending requests can be deleted. Reviewed requests are kept for audit.');
@@ -110,6 +154,8 @@ class SiteRequestController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
         $validator = Validator::make($request->all(), [
             ...$this->rules(),
             'media_base64' => ['nullable', 'array', 'max:10'],
@@ -124,6 +170,10 @@ class SiteRequestController extends Controller
         }
 
         $validated = $validator->validated();
+
+        if (! $request->user()->canAccessSite((int) $validated['site_id'])) {
+            return back()->with('error', 'You are not authorized to submit records for this site.')->withInput($request->except('media_base64'));
+        }
 
         try {
             $siteRequest = DB::transaction(function () use ($validated, $request): SiteRequest {
@@ -161,9 +211,17 @@ class SiteRequestController extends Controller
     /**
      * Render site request detail and HOD review panel.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
         $requestItem = SiteRequest::with('site', 'requester', 'reviewer', 'mediaAttachments')->findOrFail($id);
+
+        $user = $request->user();
+        abort_unless(
+            $user->seesAllSites()
+                || $user->canAccessSite((int) $requestItem->site_id)
+                || $requestItem->requested_by_user_id === $user->id,
+            403
+        );
 
         $history = collect([
             [
@@ -194,6 +252,8 @@ class SiteRequestController extends Controller
      */
     public function review(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canApproveOperationally(), 403);
+
         $validator = Validator::make($request->all(), [
             'decision' => ['required', 'string', 'in:approved,rejected'],
             'hod_remarks' => ['required', 'string', 'max:2000'],
@@ -205,6 +265,10 @@ class SiteRequestController extends Controller
 
         $validated = $validator->validated();
         $siteRequest = SiteRequest::findOrFail($id);
+
+        if ($siteRequest->requested_by_user_id === $request->user()->id) {
+            return back()->with('error', 'You cannot review a request you submitted yourself.');
+        }
 
         if ($siteRequest->status !== 'pending') {
             return back()->with('error', 'This request has already been reviewed.');
@@ -233,9 +297,9 @@ class SiteRequestController extends Controller
     {
         return [
             'site_id' => ['required', 'integer', 'exists:sites,id'],
-            'category' => ['required', 'string', 'in:Equipment,Technical RFI,Safety,Manpower'],
+            'category' => ['required', 'string', Rule::in(Setting::list('requests.categories'))],
             'title' => ['required', 'string', 'max:190'],
-            'priority' => ['required', 'string', 'in:low,medium,high,urgent'],
+            'priority' => ['required', 'string', Rule::in(Setting::list('requests.priorities'))],
             'description' => ['required', 'string', 'max:10000'],
         ];
     }

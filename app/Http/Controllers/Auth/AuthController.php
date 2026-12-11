@@ -46,7 +46,7 @@ class AuthController extends Controller
 
             return redirect()
                 ->intended(route('dashboard'))
-                ->with('success', 'Welcome back to OD Construction.');
+                ->with('success', 'Welcome back to Construction.');
         }
 
         return back()

@@ -1,0 +1,100 @@
+@extends('layouts.app')
+
+@section('title', 'Edit Site — ' . $site['name'])
+
+@section('content')
+<x-page-header
+    pretitle="Site Operations"
+    :title="'Edit ' . $site['name']"
+    :subtitle="$site['code'] . ' · ' . ($site['project_name'] ?? '') . ' — update site details and team assignments.'"
+    :breadcrumbs="[
+        ['label' => 'Sites', 'url' => route('sites.index')],
+        ['label' => $site['code'], 'url' => route('sites.show', $site['id'])],
+        ['label' => 'Edit']
+    ]"
+/>
+
+<form action="{{ route('sites.update', $site['id']) }}" method="post">
+    @csrf
+    @method('PUT')
+    <div class="row g-3">
+        <div class="col-12 col-lg-8">
+            <x-card title="Site Details" class="mb-3">
+                <div class="od-form-section">
+                    <h3>General Information</h3>
+                    <span class="text-muted small">Required fields marked *</span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="site_name" class="form-label required">Site Name</label>
+                        <input id="site_name" type="text" name="name" class="form-control" value="{{ old('name', $site->getRawOriginal('name')) }}" required>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="site_city" class="form-label">City</label>
+                        <select id="site_city" name="city" class="form-select" data-od-select2>
+                            <option value="">Select city...</option>
+                            @foreach(['Lahore', 'Islamabad', 'Karachi', 'Rawalpindi', 'Multan'] as $city)
+                                <option value="{{ $city }}" @selected(old('city', $site->getRawOriginal('city')) === $city)>{{ $city }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="site_location" class="form-label">Location / Plot</label>
+                        <input id="site_location" type="text" name="location" class="form-control" value="{{ old('location', $site->getRawOriginal('location')) }}" placeholder="Sector / Block / Landmark">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="site_start" class="form-label">Commencement Date</label>
+                        <input id="site_start" type="date" name="start_date" class="form-control" value="{{ old('start_date', $site->getRawOriginal('start_date')) }}">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="site_status" class="form-label required">Site Status</label>
+                        <select id="site_status" name="status" class="form-select" data-od-select2 required>
+                            @foreach(\App\Models\Setting::list('sites.statuses') as $value)
+                                <option value="{{ $value }}" @selected(old('status', $site->getRawOriginal('status')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="site_desc" class="form-label">Description</label>
+                        <textarea id="site_desc" name="description" rows="3" class="form-control" placeholder="Site scope, access notes, or special conditions...">{{ old('description', $site->getRawOriginal('description')) }}</textarea>
+                    </div>
+                </div>
+            </x-card>
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <x-card title="Site Team" class="mb-3">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="site_manager" class="form-label">Site Manager</label>
+                        <select id="site_manager" name="manager_id" class="form-select" data-od-select2>
+                            <option value="">Unassigned</option>
+                            @foreach($users->where('role', 'Site Manager')->merge($users->where('role', 'Administrator')) as $user)
+                                <option value="{{ $user->id }}" @selected((int) old('manager_id', $site->manager_id) === $user->id)>{{ $user->name }} ({{ $user->role }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="site_supervisor" class="form-label">Site Supervisor</label>
+                        <select id="site_supervisor" name="supervisor_id" class="form-select" data-od-select2>
+                            <option value="">Unassigned</option>
+                            @foreach($users->whereIn('role', ['Site Manager', 'Administrator']) as $user)
+                                <option value="{{ $user->id }}" @selected((int) old('supervisor_id', $site->supervisor_id) === $user->id)>{{ $user->name }} ({{ $user->role }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            </x-card>
+
+            <x-card title="Submission">
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary" data-loading-text="Saving Changes...">
+                        <i class="bi bi-check-lg"></i> Save Changes
+                    </button>
+                    <a href="{{ route('sites.show', $site['id']) }}" class="btn btn-light border">Cancel</a>
+                </div>
+            </x-card>
+        </div>
+    </div>
+</form>
+@endsection

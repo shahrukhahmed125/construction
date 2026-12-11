@@ -27,19 +27,21 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="req_site" class="form-label required">Construction Site</label>
-                        <select id="req_site" name="site_id" class="form-select" required>
+                        @php
+                            $selSiteId = old('site_id', $requestItem->site_id);
+                            $selSite = $selSiteId ? collect($sites)->firstWhere('id', (int) $selSiteId) : null;
+                        @endphp
+                        <select id="req_site" name="site_id" class="form-select" data-remote="sites" required>
                             <option value="">Select site...</option>
-                            @foreach($sites as $site)
-                                <option value="{{ $site['id'] }}" @selected((string) old('site_id', $requestItem->site_id) === (string) $site['id'])>
-                                    {{ $site['code'] }} — {{ $site['name'] }}
-                                </option>
-                            @endforeach
+                            @if($selSite)
+                                <option value="{{ $selSite['id'] }}" selected>{{ $selSite['code'] }} — {{ $selSite['name'] }}</option>
+                            @endif
                         </select>
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="req_category" class="form-label required">Category</label>
                         <select id="req_category" name="category" class="form-select" required>
-                            @foreach(['Equipment', 'Technical RFI', 'Safety', 'Manpower'] as $category)
+                            @foreach(\App\Models\Setting::list('requests.categories') as $category)
                                 <option value="{{ $category }}" @selected(old('category', $requestItem->getRawOriginal('category')) === $category)>{{ $category }}</option>
                             @endforeach
                         </select>
@@ -51,8 +53,8 @@
                     <div class="col-12 col-md-4">
                         <label for="req_priority" class="form-label">Priority</label>
                         <select id="req_priority" name="priority" class="form-select" required>
-                            @foreach(['medium' => 'Medium', 'high' => 'High', 'urgent' => 'Urgent', 'low' => 'Low'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('priority', $requestItem->getRawOriginal('priority')) === $value)>{{ $label }}</option>
+                            @foreach(\App\Models\Setting::list('requests.priorities') as $value)
+                                <option value="{{ $value }}" @selected(old('priority', $requestItem->getRawOriginal('priority')) === $value)>{{ \Illuminate\Support\Str::headline($value) }}</option>
                             @endforeach
                         </select>
                     </div>

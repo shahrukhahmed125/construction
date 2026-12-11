@@ -6,7 +6,6 @@ use App\Models\Demand;
 use App\Models\Utilization;
 use App\Models\UtilizationItem;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,22 +16,44 @@ class UtilizationController extends Controller
     /**
      * Render utilizations listing.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('utilizations.index', [
-            'utilizations' => Utilization::with('demand', 'site.project', 'project', 'user', 'approver', 'items')->latest('date')->latest('id')->get(),
+            'utilizations' => Utilization::with('demand', 'site.project', 'project', 'user', 'approver', 'items')
+                ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('site_id', $user->visibleSites()->modelKeys() ?: [0]))
+                ->latest('date')->latest('id')->get(),
+        ]);
+    }
+
+    /**
+     * Render utilization ledger with demand comparison.
+     */
+    public function ledger(Request $request): View
+    {
+        $user = $request->user();
+
+        $utilizations = Utilization::with('demand', 'site.project', 'project', 'user', 'approver', 'items')
+            ->with('demand.items')
+            ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('site_id', $user->visibleSites()->modelKeys() ?: [0]))
+            ->latest('date')->latest('id')->get();
+
+        return view('utilizations.ledger', [
+            'utilizations' => $utilizations,
         ]);
     }
 
     /**
      * Render new utilization form.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
         return view('utilizations.form', [
             'utilization' => null,
             'items' => collect(),
-            'demands' => $this->demandOptions(),
         ]);
     }
 
@@ -41,6 +62,8 @@ class UtilizationController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
         $validator = Validator::make($request->all(), $this->rules());
 
         if ($validator->fails()) {
@@ -48,6 +71,19 @@ class UtilizationController extends Controller
         }
 
         $validated = $validator->validated();
+
+        if ($request->user()->isSiteManager()) {
+            $validated['status'] = 'pending';
+        }
+
+        if (($validated['status'] ?? 'pending') !== 'pending' && ! $request->user()->canApproveOperationally()) {
+            return back()->with('error', 'Only the HOD or an Administrator can set an operational approval status.')->withInput();
+        }
+
+        $scopeDemand = Demand::find($validated['demand_id']);
+        if ($scopeDemand && ! $request->user()->canAccessSite((int) $scopeDemand->site_id)) {
+            return back()->with('error', 'You are not authorized to submit records for this site.')->withInput();
+        }
 
         try {
             $utilization = DB::transaction(function () use ($validated, $request): Utilization {
@@ -83,9 +119,17 @@ class UtilizationController extends Controller
     /**
      * Render single utilization breakdown.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
         $utilization = Utilization::with('demand', 'site.project', 'project', 'user', 'approver', 'items')->findOrFail($id);
+
+        $user = $request->user();
+        abort_unless(
+            $user->seesAllSites()
+                || $user->canAccessSite((int) $utilization->site_id)
+                || $utilization->user_id === $user->id,
+            403
+        );
 
         return view('utilizations.show', [
             'utilization' => $utilization,
@@ -96,14 +140,21 @@ class UtilizationController extends Controller
     /**
      * Render utilization edit form.
      */
-    public function edit(int $id): View
+    public function edit(Request $request, int $id): View|RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return redirect()->route('utilizations.show', $id)->with('error', 'Site Managers cannot edit utilizations.');
+        }
+
         $utilization = Utilization::with('items')->findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $utilization->site_id), 403);
 
         return view('utilizations.form', [
             'utilization' => $utilization,
             'items' => $utilization->items,
-            'demands' => $this->demandOptions($utilization->demand_id),
         ]);
     }
 
@@ -112,7 +163,15 @@ class UtilizationController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return back()->with('error', 'Site Managers cannot edit utilizations.');
+        }
+
         $utilization = Utilization::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $utilization->site_id), 403);
 
         $validator = Validator::make($request->all(), $this->rules());
 
@@ -121,6 +180,15 @@ class UtilizationController extends Controller
         }
 
         $validated = $validator->validated();
+
+        if (($validated['status'] ?? $utilization->status) !== 'pending' && ! $request->user()->canApproveOperationally()) {
+            return back()->with('error', 'Only the HOD or an Administrator can change an operational approval status.')->withInput();
+        }
+
+        $scopeDemand = Demand::find($validated['demand_id']);
+        if ($scopeDemand && ! $request->user()->canAccessSite((int) $scopeDemand->site_id)) {
+            return back()->with('error', 'You are not authorized to submit records for this site.')->withInput();
+        }
 
         try {
             DB::transaction(function () use ($utilization, $validated, $request): void {
@@ -151,9 +219,17 @@ class UtilizationController extends Controller
     /**
      * Delete a utilization and its line items.
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->canSubmitOperational(), 403);
+
+        if ($request->user()->isSiteManager()) {
+            return back()->with('error', 'Site Managers cannot delete utilizations.');
+        }
+
         $utilization = Utilization::findOrFail($id);
+
+        abort_unless($request->user()->canAccessSite((int) $utilization->site_id), 403);
 
         try {
             DB::transaction(function () use ($utilization): void {
@@ -167,21 +243,6 @@ class UtilizationController extends Controller
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
-    }
-
-    /**
-     * Approved/closed demands eligible for utilization, with utilized totals.
-     *
-     * @return Collection<int, Demand>
-     */
-    private function demandOptions(?int $includeId = null)
-    {
-        return Demand::with('site.project', 'items')
-            ->withSum(['utilizations as utilized_sum' => fn ($q) => $q->where('status', 'approved')], 'total_amount')
-            ->where(fn ($q) => $q->whereIn('status', ['approved', 'closed'])
-                ->when($includeId, fn ($q2) => $q2->orWhere('demands.id', $includeId)))
-            ->latest('date')
-            ->get();
     }
 
     /**

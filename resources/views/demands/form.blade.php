@@ -5,6 +5,7 @@
 @section('content')
 @php
     $isEdit = $demand !== null;
+    $isSiteManager = auth()->user()->isSiteManager();
     $formAction = $isEdit ? route('demands.update', $demand['id']) : route('demands.store');
     $breadcrumbs = [['label' => 'Demands', 'url' => route('demands.index')]];
     if ($isEdit) {
@@ -35,13 +36,15 @@
                 <div class="row g-3">
                     <div class="col-12 col-md-6">
                         <label for="demand_site" class="form-label required">Construction Site</label>
-                        <select id="demand_site" name="site_id" class="form-select" required>
+                        @php
+                            $selSiteId = old('site_id', $demand?->site_id);
+                            $selSite = $selSiteId ? collect($sites)->firstWhere('id', (int) $selSiteId) : null;
+                        @endphp
+                        <select id="demand_site" name="site_id" class="form-select" data-remote="sites" required>
                             <option value="">Select site...</option>
-                            @foreach($sites as $site)
-                                <option value="{{ $site['id'] }}" @selected((string) old('site_id', $demand?->site_id) === (string) $site['id'])>
-                                    {{ $site['code'] }} — {{ $site['name'] }} ({{ $site['project_name'] }})
-                                </option>
-                            @endforeach
+                            @if($selSite)
+                                <option value="{{ $selSite['id'] }}" selected>{{ $selSite['code'] }} — {{ $selSite['name'] }} ({{ $selSite['project_name'] ?? '' }})</option>
+                            @endif
                         </select>
                         <div class="form-text">The project is derived automatically from the selected site.</div>
                     </div>
@@ -54,26 +57,28 @@
                         <input id="demand_amount" type="number" step="any" min="0" name="amount" class="form-control tabular-nums" value="{{ old('amount', $demand?->getRawOriginal('amount')) }}" required>
                         <div class="form-text">Overridden by the line-item total when items are added.</div>
                     </div>
-                    <div class="col-12 col-md-4">
-                        <label for="demand_approved" class="form-label">Approved Amount (PKR)</label>
-                        <input id="demand_approved" type="number" step="any" min="0" name="approved_amount" class="form-control tabular-nums" value="{{ old('approved_amount', $demand?->getRawOriginal('approved_amount')) }}">
-                    </div>
-                    <div class="col-12 col-md-4">
-                        <label for="demand_wallet" class="form-label">Wallet Carry-Over (PKR)</label>
-                        <input id="demand_wallet" type="number" step="any" min="0" name="wallet_amount" class="form-control tabular-nums" value="{{ old('wallet_amount', $demand?->getRawOriginal('wallet_amount') ?? 0) }}">
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label for="demand_payment" class="form-label">Payment Mode</label>
-                        <input id="demand_payment" type="text" name="payment_mode" class="form-control" maxlength="100" value="{{ old('payment_mode', $demand?->getRawOriginal('payment_mode')) }}" placeholder="e.g., Bank Transfer">
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <label for="demand_status" class="form-label required">Status</label>
-                        <select id="demand_status" name="status" class="form-select" required>
-                            @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'closed' => 'Closed'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('status', $demand?->getRawOriginal('status') ?? 'pending') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @if(! $isSiteManager)
+                        <div class="col-12 col-md-4">
+                            <label for="demand_approved" class="form-label">Approved Amount (PKR)</label>
+                            <input id="demand_approved" type="number" step="any" min="0" name="approved_amount" class="form-control tabular-nums" value="{{ old('approved_amount', $demand?->getRawOriginal('approved_amount')) }}">
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label for="demand_wallet" class="form-label">Wallet Carry-Over (PKR)</label>
+                            <input id="demand_wallet" type="number" step="any" min="0" name="wallet_amount" class="form-control tabular-nums" value="{{ old('wallet_amount', $demand?->getRawOriginal('wallet_amount') ?? 0) }}">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="demand_payment" class="form-label">Payment Mode</label>
+                            <input id="demand_payment" type="text" name="payment_mode" class="form-control" maxlength="100" value="{{ old('payment_mode', $demand?->getRawOriginal('payment_mode')) }}" placeholder="e.g., Bank Transfer">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="demand_status" class="form-label required">Status</label>
+                            <select id="demand_status" name="status" class="form-select" required>
+                                @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'closed' => 'Closed'] as $value => $label)
+                                    <option value="{{ $value }}" @selected(old('status', $demand?->getRawOriginal('status') ?? 'pending') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-12">
                         <label for="demand_desc" class="form-label">Description</label>
                         <textarea id="demand_desc" name="description" rows="3" class="form-control" maxlength="5000" placeholder="Demand justification and scope...">{{ old('description', $demand?->getRawOriginal('description')) }}</textarea>
@@ -82,6 +87,11 @@
             </x-card>
 
             <x-card title="Demand Line Items" subtitle="Optional itemized breakdown — head, vendor, rate and quantity.">
+                <datalist id="demandHeads">
+                    @foreach(\App\Models\Setting::list('demands.categories') as $head)
+                        <option value="{{ $head }}"></option>
+                    @endforeach
+                </datalist>
                 <div data-item-rows>
                     <div class="d-flex flex-column gap-2 mb-2" data-item-list>
                         @foreach($items as $index => $item)
@@ -89,7 +99,7 @@
                                 <div class="row g-2 align-items-end">
                                     <div class="col-12 col-md-4">
                                         <label class="form-label required">Demand Head</label>
-                                        <input type="text" name="items[{{ $index }}][head]" class="form-control form-control-sm" value="{{ $item->getRawOriginal('head') }}" maxlength="190" required>
+                                        <input type="text" name="items[{{ $index }}][head]" class="form-control form-control-sm" list="demandHeads" value="{{ $item->getRawOriginal('head') }}" maxlength="190" required>
                                     </div>
                                     <div class="col-12 col-md-3">
                                         <label class="form-label">Vendor</label>
@@ -118,7 +128,7 @@
                             <div class="row g-2 align-items-end">
                                 <div class="col-12 col-md-4">
                                     <label class="form-label required">Demand Head</label>
-                                    <input type="text" name="items[__INDEX__][head]" class="form-control form-control-sm" maxlength="190" required>
+                                    <input type="text" name="items[__INDEX__][head]" class="form-control form-control-sm" list="demandHeads" maxlength="190" required>
                                 </div>
                                 <div class="col-12 col-md-3">
                                     <label class="form-label">Vendor</label>

@@ -14,7 +14,9 @@
     {{-- Left Column: Account Summary (Self-Scoped, Non-Sensitive) --}}
     <div class="col-12 col-lg-4">
         <x-card title="Account Overview" class="mb-3">
-            @php($hasAvatar = !empty($profile->avatar_url))
+            @php
+                $hasAvatar = !empty($profile->avatar_url);
+            @endphp
             <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
                 <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center flex-shrink-0"
                      style="width: 68px; height: 68px; background: linear-gradient(135deg, var(--od-primary), var(--od-purple)); color: #ffffff; box-shadow: 0 10px 24px rgba(79, 70, 229, 0.24);">

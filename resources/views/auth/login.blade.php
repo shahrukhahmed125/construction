@@ -9,7 +9,7 @@
         <div class="d-flex align-items-center gap-3 position-relative z-1">
             <span class="od-brand-mark" style="width: 44px; height: 44px; font-size: 1rem; border-radius: 14px;">OD</span>
             <div>
-                <div class="fw-bold text-white fs-5 lh-sm">{{ config('app.name', 'Construction') }}</div>
+                <div class="fw-bold text-white fs-5 lh-sm">{{ \App\Models\Setting::get('general.company_name', 'Construction') }}</div>
                 <div class="text-white-50 small text-uppercase" style="letter-spacing: 0.08em; font-size: 0.6875rem;">Enterprise Operations Suite</div>
             </div>
         </div>
@@ -51,7 +51,7 @@
         </div>
 
         <div class="d-flex align-items-center justify-content-between small position-relative z-1" style="color: #94a3b8;">
-            <span>&copy; {{ date('Y') }} {{ config('app.name', 'Construction') }}</span>
+            <span>&copy; {{ date('Y') }} {{ \App\Models\Setting::get('general.company_name', 'Construction') }}</span>
             <span class="font-mono-code">v1.0</span>
         </div>
     </section>
@@ -63,7 +63,7 @@
             <div class="d-flex align-items-center gap-2">
                 <span class="od-brand-mark">OD</span>
                 <div>
-                    <div class="fw-bold lh-sm">{{ config('app.name', 'Construction') }}</div>
+                    <div class="fw-bold lh-sm">{{ \App\Models\Setting::get('general.company_name', 'Construction') }}</div>
                     <div class="text-muted" style="font-size: 0.7rem;">Operations Suite</div>
                 </div>
             </div>
@@ -96,21 +96,18 @@
                 @csrf
                 <div class="mb-3">
                     <label for="email" class="form-label required">Work Email</label>
-                    <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                        <input id="email"
-                               type="email"
-                               name="email"
-                               class="form-control @error('email') is-invalid @enderror"
-                               value="{{ old('email') }}"
-                               placeholder="name@company.com"
-                               autocomplete="username"
-                               required
-                               autofocus>
-                        @error('email')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                    <input id="email"
+                           type="email"
+                           name="email"
+                           class="form-control @error('email') is-invalid @enderror"
+                           value="{{ old('email') }}"
+                           placeholder="name@company.com"
+                           autocomplete="username"
+                           required
+                           autofocus>
+                    @error('email')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="mb-3">
@@ -122,25 +119,16 @@
                             Forgot password?
                         </a>
                     </div>
-                    <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                        <input id="password"
-                               type="password"
-                               name="password"
-                               class="form-control @error('password') is-invalid @enderror"
-                               placeholder="Enter your password"
-                               autocomplete="current-password"
-                               required>
-                        <button type="button"
-                                class="btn btn-outline-secondary"
-                                data-password-toggle="#password"
-                                aria-label="Show or hide password">
-                            <i class="bi bi-eye"></i>
-                        </button>
-                        @error('password')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                    <input id="password"
+                           type="password"
+                           name="password"
+                           class="form-control @error('password') is-invalid @enderror"
+                           placeholder="Enter your password"
+                           autocomplete="current-password"
+                           required>
+                    @error('password')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="d-flex align-items-center justify-content-between mb-4">

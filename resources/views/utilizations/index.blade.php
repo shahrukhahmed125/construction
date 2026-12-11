@@ -11,12 +11,19 @@
     :breadcrumbs="[['label' => 'Utilizations']]"
 >
     <x-slot:actions>
-        <a href="{{ route('reports.index') }}" class="btn btn-light border">
-            <i class="bi bi-journal-text"></i> Utilization Ledger
-        </a>
-        <a href="{{ route('utilizations.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> New Utilization
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('utilizations.ledger') }}" class="btn btn-light border">
+                <i class="bi bi-journal-text"></i> Utilization Ledger
+            </a>
+            <a href="{{ route('export.csv', 'utilizations') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitOperational())
+            <a href="{{ route('utilizations.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Utilization
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -67,18 +74,20 @@
                         <td class="text-end od-actions-cell">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('utilizations.show', $util['id']) }}" class="btn btn-light border">Inspect</a>
-                                <a href="{{ route('utilizations.edit', $util['id']) }}" class="btn btn-light border" title="Edit Utilization">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <form action="{{ route('utilizations.destroy', $util['id']) }}" method="post" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-light border text-danger" title="Delete Utilization"
-                                        data-confirm="Delete utilization {{ $util['code'] }}? This cannot be undone."
-                                        data-confirm-title="Delete Utilization" data-confirm-label="Delete" data-confirm-tone="danger">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+                                    <a href="{{ route('utilizations.edit', $util['id']) }}" class="btn btn-light border" title="Edit Utilization">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form action="{{ route('utilizations.destroy', $util['id']) }}" method="post" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-light border text-danger" title="Delete Utilization"
+                                            data-confirm="Delete utilization {{ $util['code'] }}? This cannot be undone."
+                                            data-confirm-title="Delete Utilization" data-confirm-label="Delete" data-confirm-tone="danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

@@ -14,9 +14,16 @@
         <a href="{{ route('sites.index') }}" class="btn btn-light border">
             <i class="bi bi-buildings"></i> All Sites
         </a>
-        <a href="{{ route('projects.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> New Project
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('export.csv', 'projects') }}" class="btn btn-light border">
+                <i class="bi bi-download"></i> CSV
+            </a>
+        @endif
+        @if(auth()->user()->canManageProjects())
+            <a href="{{ route('projects.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Project
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -25,15 +32,15 @@
         <x-slot:filters>
             <select class="form-select form-select-sm w-auto" data-filter-select="department" aria-label="Filter by department">
                 <option value="">All Departments</option>
-                <option value="government">Government</option>
-                <option value="semi-government">Semi-Government</option>
-                <option value="private">Private</option>
+                @foreach(\App\Models\Setting::list('projects.departments') as $department)
+                    <option value="{{ $department }}">{{ \Illuminate\Support\Str::headline($department) }}</option>
+                @endforeach
             </select>
             <select class="form-select form-select-sm w-auto" data-filter-select="status" aria-label="Filter by status">
                 <option value="">All Statuses</option>
-                <option value="active">Active</option>
-                <option value="on-hold">On Hold</option>
-                <option value="completed">Completed</option>
+                @foreach(\App\Models\Setting::list('projects.statuses') as $status)
+                    <option value="{{ $status }}">{{ \Illuminate\Support\Str::headline($status) }}</option>
+                @endforeach
             </select>
         </x-slot:filters>
     </x-table-toolbar>
@@ -96,18 +103,20 @@
                         <td class="text-end od-actions-cell" data-card="actions">
                             <div class="btn-group btn-group-sm">
                                 <a href="{{ route('projects.show', $project['id']) }}" class="btn btn-light border">Overview</a>
-                                <a href="{{ route('projects.edit', $project['id']) }}" class="btn btn-light border" title="Edit Project">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <form action="{{ route('projects.destroy', $project['id']) }}" method="post" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-light border text-danger" title="Delete Project"
-                                        data-confirm="Delete project {{ $project['name'] }}? This also removes all its sites, logs, requests, demands and utilizations."
-                                        data-confirm-title="Delete Project" data-confirm-label="Delete" data-confirm-tone="danger">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                @if(auth()->user()->canManageProjects() && auth()->user()->canAccessProject($project['id']))
+                                    <a href="{{ route('projects.edit', $project['id']) }}" class="btn btn-light border" title="Edit Project">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form action="{{ route('projects.destroy', $project['id']) }}" method="post" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-light border text-danger" title="Delete Project"
+                                            data-confirm="Delete project {{ $project['name'] }}? This also removes all its sites, logs, requests, demands and utilizations."
+                                            data-confirm-title="Delete Project" data-confirm-label="Delete" data-confirm-tone="danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

@@ -28,9 +28,12 @@ class ReportController extends Controller
         }
 
         $filters = $validator->validated();
+        $user = $request->user();
+        $siteIds = $user->seesAllSites() ? null : ($user->visibleSites()->modelKeys() ?: [0]);
 
         try {
             $delayed = PhaseTimeline::with('site')
+                ->when($siteIds !== null, fn ($q) => $q->whereIn('site_id', $siteIds))
                 ->when($filters['site_id'] ?? null, fn ($q, $siteId) => $q->where('site_id', $siteId))
                 ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('approved_end_date', '>=', $from))
                 ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('approved_start_date', '<=', $to))
@@ -42,8 +45,10 @@ class ReportController extends Controller
                 ->get();
 
             return view('reports.index', [
-                'sites' => Site::orderBy('name')->get(),
-                'charts' => OperationalCharts::all(),
+                'sites' => $user->seesAllSites()
+                    ? Site::orderBy('name')->get()
+                    : $user->visibleSites(),
+                'charts' => OperationalCharts::all($siteIds),
                 'delayedPhases' => $delayed,
             ]);
         } catch (\Throwable $e) {

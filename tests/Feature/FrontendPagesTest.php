@@ -3,8 +3,10 @@
 use App\Models\Demand;
 use App\Models\MediaAttachment;
 use App\Models\PhaseTimeline;
+use App\Models\Setting;
 use App\Models\Site;
 use App\Models\SiteRequest;
+use App\Models\SiteStage;
 use App\Models\User;
 use App\Models\Utilization;
 use Database\Seeders\AdminUserSeeder;
@@ -69,6 +71,11 @@ test('all frontend module routes render successfully', function (string $uri, st
     'users create' => ['/users/create', 'Create New User'],
     'users show' => ['/users/1', 'Permissions &amp; Site Assignments'],
     'users edit' => ['/users/1/edit', 'Edit User'],
+    'approval queue' => ['/approvals', 'HOD Approval Queue'],
+    'approval history' => ['/approvals/history', 'Approval History'],
+    'site documents' => ['/documents', 'Site Documents'],
+    'site edit' => ['/sites/1/edit', 'Edit'],
+    'system settings' => ['/settings', 'System Settings'],
 ]);
 
 test('guests are redirected to login for module pages', function (): void {
@@ -76,6 +83,83 @@ test('guests are redirected to login for module pages', function (): void {
 
     $this->get('/projects')->assertRedirect(route('login'));
     $this->get('/users')->assertRedirect(route('login'));
+});
+
+test('system settings are administrator only', function (): void {
+    $siteManager = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $this->actingAs($siteManager);
+
+    $this->get('/settings')->assertForbidden();
+    $this->put('/settings', ['settings' => ['general.company_name' => 'Nope']])->assertForbidden();
+});
+
+test('administrator can update system settings', function (): void {
+    $this->put('/settings', [
+        'settings' => [
+            'general.company_name' => 'OD Construction (Test)',
+            'general.font_family' => 'Poppins',
+            'general.theme_mode' => 'dark',
+            'theme.primary_color' => '#123456',
+            'request_categories' => "Equipment\nSafety\nCustom Category",
+            'notifications.email_alerts' => '1',
+            'uploads.max_files' => '5',
+        ],
+        'stages' => [
+            ['key' => 'design', 'label' => 'Design'],
+            ['key' => 'build', 'label' => 'Build'],
+        ],
+    ])->assertRedirect(route('settings.index'))
+        ->assertSessionHas('success');
+
+    expect(Setting::get('general.company_name'))->toBe('OD Construction (Test)');
+    expect(Setting::get('general.font_family'))->toBe('Poppins');
+    expect(Setting::get('general.theme_mode'))->toBe('dark');
+    expect(Setting::get('theme.primary_color'))->toBe('#123456');
+    expect(Setting::list('requests.categories'))->toContain('Custom Category');
+    expect(Setting::get('notifications.email_alerts'))->toBeTrue();
+    expect(Setting::get('uploads.max_files'))->toBe(5);
+    expect(SiteStage::configuredStages())->toHaveKeys(['design', 'build']);
+});
+
+test('administrator can reset theme settings to defaults', function (): void {
+    Setting::put('theme.primary_color', '#123456');
+    Setting::put('theme.dark_sidebar_bg', '#abcdef');
+    Setting::put('general.font_family', 'Poppins');
+    Setting::put('general.theme_mode', 'dark');
+    Setting::put('general.company_name', 'Custom Name');
+    Setting::put('general.brand_mark', 'CN');
+    Setting::put('general.tagline', 'Custom Tagline');
+
+    $this->post(route('settings.reset-theme'))
+        ->assertRedirect(route('settings.index', ['tab' => 'theme']))
+        ->assertSessionHas('success');
+
+    expect(Setting::get('theme.primary_color'))->toBe('#4f46e5');
+    expect(Setting::get('theme.dark_sidebar_bg'))->toBe('#0d1526');
+    expect(Setting::get('general.font_family'))->toBe('Inter');
+    expect(Setting::get('general.theme_mode'))->toBe('system');
+    expect(Setting::get('general.company_name'))->toBe('Construction');
+    expect(Setting::get('general.brand_mark'))->toBe('C');
+    expect(Setting::get('general.tagline'))->toBe('Operations Suite');
+});
+
+test('maintenance mode blocks non-admin users only', function (): void {
+    Setting::put('maintenance.enabled', true);
+    Setting::put('maintenance.message', 'Back soon.');
+
+    // Administrator retains access
+    $this->get('/dashboard')->assertOk();
+
+    // Site Manager is blocked
+    $siteManager = User::where('email', 'tariq.m@odconstruction.local')->firstOrFail();
+    $this->actingAs($siteManager);
+    $this->get('/dashboard')->assertStatus(503)->assertSee('Back soon.');
+
+    // Guests can still reach login
+    auth()->logout();
+    $this->get('/')->assertOk();
+
+    Setting::put('maintenance.enabled', false);
 });
 
 test('profile information and password endpoints validate and succeed', function (): void {
@@ -118,7 +202,7 @@ test('user edit and delete enforce protected and self-account safeguards', funct
     $this->put(route('users.update', 2), [
         'name' => 'Engr. Farhan Ali',
         'email' => 'farhan.ali@odconstruction.local',
-        'role' => 'Site Staff',
+        'role' => 'Site Manager',
         'status' => 'active',
     ])->assertSessionHas('error');
 
@@ -198,6 +282,8 @@ test('site request review approves with remarks', function (): void {
     ]);
 
     $request = SiteRequest::where('title', 'Harness audit required')->firstOrFail();
+
+    $this->actingAs(User::where('email', 'farhan.ali@odconstruction.local')->firstOrFail());
 
     $this->post(route('requests.review', $request->id), [
         'decision' => 'approved',

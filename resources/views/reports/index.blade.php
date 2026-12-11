@@ -10,6 +10,9 @@
     :breadcrumbs="[['label' => 'Operational Reports']]"
 >
     <x-slot:actions>
+        <a href="{{ route('reports.pdf') }}" class="btn btn-light border">
+            <i class="bi bi-file-earmark-pdf"></i> PDF
+        </a>
         <button type="button" class="btn btn-light border" onclick="window.print()">
             <i class="bi bi-printer"></i> Print Report
         </button>
@@ -21,11 +24,12 @@
     <form class="row g-3 align-items-end" method="get" action="{{ route('reports.index') }}">
         <div class="col-12 col-md-4">
             <label class="form-label">Construction Site</label>
-            <select name="site_id" class="form-select">
+            @php $selReportSiteId = request('site_id'); $selReportSite = $selReportSiteId ? collect($sites)->firstWhere('id', (int) $selReportSiteId) : null; @endphp
+            <select name="site_id" class="form-select" data-remote="sites">
                 <option value="">All Sites</option>
-                @foreach($sites as $site)
-                    <option value="{{ $site['id'] }}" @selected((string) request('site_id') === (string) $site['id'])>{{ $site['code'] }} — {{ $site['name'] }}</option>
-                @endforeach
+                @if($selReportSite)
+                    <option value="{{ $selReportSite['id'] }}" selected>{{ $selReportSite['code'] }} — {{ $selReportSite['name'] }}</option>
+                @endif
             </select>
         </div>
         <div class="col-6 col-md-3">
@@ -61,7 +65,7 @@
 
 <x-card title="Delayed Phase & Variance Report" :noPadding="true">
     <div class="od-table-wrap">
-        <table class="table od-table">
+        <table class="table od-table" data-paginate>
             <thead>
                 <tr>
                     <th>Site</th>

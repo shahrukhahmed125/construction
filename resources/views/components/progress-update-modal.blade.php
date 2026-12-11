@@ -34,11 +34,15 @@
                     @else
                         <div class="mb-3">
                             <label class="form-label required" for="{{ $modalId }}_site">Construction Site</label>
-                            <select id="{{ $modalId }}_site" name="site_id" class="form-select" required>
+                            @php
+                                $selProgressSiteId = old('site_id');
+                                $selProgressSite = $selProgressSiteId ? collect($siteRows)->firstWhere('id', (int) $selProgressSiteId) : null;
+                            @endphp
+                            <select id="{{ $modalId }}_site" name="site_id" class="form-select" data-remote="sites" required>
                                 <option value="">Select site...</option>
-                                @foreach($siteRows as $site)
-                                    <option value="{{ $site['id'] }}">{{ $site['code'] }} — {{ $site['name'] }}</option>
-                                @endforeach
+                                @if($selProgressSite)
+                                    <option value="{{ $selProgressSite['id'] }}" selected>{{ $selProgressSite['code'] }} — {{ $selProgressSite['name'] }}</option>
+                                @endif
                             </select>
                         </div>
                     @endif

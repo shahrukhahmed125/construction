@@ -13,7 +13,7 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$requestItem['status']" />
-        @if($requestItem['status'] === 'pending')
+        @if($requestItem['status'] === 'pending' && auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
             <a href="{{ route('requests.edit', $requestItem['id']) }}" class="btn btn-light border">
                 <i class="bi bi-pencil"></i> Edit
             </a>
@@ -83,7 +83,7 @@
                 @endif
             </dl>
 
-            @if($requestItem['status'] === 'pending')
+            @if($requestItem['status'] === 'pending' && auth()->user()->canApproveOperationally() && auth()->id() !== $requestItem['requested_by_user_id'])
                 <form action="{{ route('requests.review', $requestItem['id']) }}" method="post" data-loading-form>
                     @csrf
                     <input type="hidden" name="decision" value="">
@@ -104,6 +104,14 @@
                         </button>
                     </div>
                 </form>
+            @elseif($requestItem['status'] === 'pending' && auth()->user()->canApproveOperationally())
+                <div class="alert alert-light border small mb-0">
+                    You submitted this request — a different approver must review it.
+                </div>
+            @elseif($requestItem['status'] === 'pending')
+                <div class="alert alert-light border small mb-0">
+                    Awaiting HOD review.
+                </div>
             @else
                 <div class="alert alert-light border small mb-0">
                     This request has been <strong>{{ ucfirst($requestItem['status']) }}</strong> and can no longer be modified.

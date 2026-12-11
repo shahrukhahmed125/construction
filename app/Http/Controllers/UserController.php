@@ -17,8 +17,10 @@ class UserController extends Controller
     /**
      * Render users and site access assignments.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        abort_unless($request->user()->isManagement(), 403);
+
         return view('users.index', [
             'users' => User::with('projects', 'authorizedSites')->orderBy('name')->get(),
             'sites' => Site::with('project')->orderBy('name')->get(),
@@ -28,8 +30,10 @@ class UserController extends Controller
     /**
      * Render user creation form.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
+        abort_unless($request->user()->isAdministrator(), 403);
+
         return view('users.create', [
             'projects' => Project::orderBy('name')->get(),
             'sites' => Site::with('project')->orderBy('name')->get(),
@@ -42,6 +46,8 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->isAdministrator(), 403);
+
         $validator = Validator::make($request->all(), $this->rules(true));
 
         if ($validator->fails()) {
@@ -91,8 +97,10 @@ class UserController extends Controller
     /**
      * Render single user detail page.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
+        abort_unless($request->user()->isManagement(), 403);
+
         $user = User::with('projects', 'authorizedSites')->findOrFail($id);
 
         return view('users.show', [
@@ -103,8 +111,10 @@ class UserController extends Controller
     /**
      * Render user edit form.
      */
-    public function edit(int $id): View
+    public function edit(Request $request, int $id): View
     {
+        abort_unless($request->user()->isAdministrator(), 403);
+
         $user = User::with('projects', 'authorizedSites')->findOrFail($id);
 
         return view('users.edit', [
@@ -120,6 +130,8 @@ class UserController extends Controller
      */
     public function update(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->isAdministrator(), 403);
+
         $user = User::findOrFail($id);
 
         $validator = Validator::make($request->all(), $this->rules(false, $user->id));
@@ -163,8 +175,10 @@ class UserController extends Controller
     /**
      * Delete a user after authorization, protected-account, and self-deletion checks.
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
+        abort_unless($request->user()->isAdministrator(), 403);
+
         $user = User::findOrFail($id);
 
         if ($user->id === auth()->id()) {

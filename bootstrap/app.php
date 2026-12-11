@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureAppNotInMaintenance;
+use App\Http\Middleware\EnsureModuleAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -11,7 +13,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->web(append: [
+            EnsureAppNotInMaintenance::class,
+        ]);
+
+        $middleware->alias([
+            'module.access' => EnsureModuleAccess::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

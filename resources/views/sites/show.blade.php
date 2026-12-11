@@ -13,12 +13,21 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$site['status']" />
-        <a href="{{ route('requests.create', ['site_id' => $site['id']]) }}" class="btn btn-light border">
-            <i class="bi bi-inbox"></i> New Site Request
-        </a>
-        <a href="{{ route('daily-logs.create', ['site_id' => $site['id']]) }}" class="btn btn-primary">
-            <i class="bi bi-journal-plus"></i> Log Daily Progress
-        </a>
+        @if($canManage)
+            <a href="{{ route('sites.edit', $site['id']) }}" class="btn btn-light border">
+                <i class="bi bi-pencil"></i> Edit Site
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitOperational())
+            <a href="{{ route('requests.create', ['site_id' => $site['id']]) }}" class="btn btn-light border">
+                <i class="bi bi-inbox"></i> New Site Request
+            </a>
+        @endif
+        @if(auth()->user()->canSubmitDailyLogs())
+            <a href="{{ route('daily-logs.create', ['site_id' => $site['id']]) }}" class="btn btn-primary">
+                <i class="bi bi-journal-plus"></i> Log Daily Progress
+            </a>
+        @endif
     </x-slot:actions>
 </x-page-header>
 
@@ -68,11 +77,22 @@
                 <dt class="col-5 text-muted">Site Manager</dt>
                 <dd class="col-7 mb-0">{{ $site['manager_name'] }}</dd>
 
+                <dt class="col-5 text-muted">Supervisor</dt>
+                <dd class="col-7 mb-0">{{ $site['supervisor_name'] ?? 'Unassigned' }}</dd>
+
+                <dt class="col-5 text-muted">Commenced</dt>
+                <dd class="col-7 mb-0">{{ $site['start_date'] ?? '—' }}</dd>
+
                 <dt class="col-5 text-muted">Assigned Crew</dt>
                 <dd class="col-7 mb-0">{{ $site['assigned_users_count'] }} authorized personnel</dd>
 
                 <dt class="col-5 text-muted">ERP Budget</dt>
                 <dd class="col-7 tabular-nums fw-semibold mb-0">{{ $site['budget_formatted'] }}</dd>
+
+                @if($site['description'])
+                    <dt class="col-5 text-muted">Description</dt>
+                    <dd class="col-7 mb-0">{{ $site['description'] }}</dd>
+                @endif
             </dl>
         </x-card>
     </div>

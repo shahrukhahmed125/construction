@@ -36,7 +36,7 @@
 {{-- Stage Transition History --}}
 <x-card title="Stage Transition History" subtitle="Immutable audit log of stage status and completion updates" :noPadding="true">
     <div class="od-table-wrap">
-        <table class="table od-table">
+        <table class="table od-table" data-paginate>
             <thead>
                 <tr>
                     <th>Timestamp</th>
@@ -88,10 +88,12 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label required">Construction Site</label>
-                        <select name="site_id" class="form-select" required>
-                            @foreach($siteStageCards as $siteCard)
-                                <option value="{{ $siteCard['site_id'] }}">{{ $siteCard['site_code'] }} — {{ $siteCard['site_name'] }}</option>
-                            @endforeach
+                        @php $selStageSiteId = old('site_id'); $selStageSite = $selStageSiteId ? collect($siteStageCards)->firstWhere('site_id', (int) $selStageSiteId) : null; @endphp
+                        <select name="site_id" class="form-select" data-remote="sites" required>
+                            <option value="">Select site...</option>
+                            @if($selStageSite)
+                                <option value="{{ $selStageSite['site_id'] }}" selected>{{ $selStageSite['site_code'] }} — {{ $selStageSite['site_name'] }}</option>
+                            @endif
                         </select>
                     </div>
                     <div class="row g-3 mb-3">

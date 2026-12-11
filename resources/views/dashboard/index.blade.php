@@ -1,30 +1,59 @@
 @extends('layouts.app')
 
-@section('title', 'Executive Dashboard')
+@section('title', 'Dashboard')
 
 @section('content')
+@php
+    $dashTitles = [
+        'Administrator' => ['Executive Operations Dashboard', 'Portfolio-wide oversight across all projects, sites, approvals, and system access.'],
+        'HOD' => ['HOD Approval Dashboard', 'Organization-wide operational overview with the pending approval queue front and center.'],
+        'Project Manager' => ['Project Management Dashboard', 'Progress and schedule health across the projects assigned to you.'],
+        'Site Manager' => ['Site Operations Dashboard', 'Demands, utilizations, and requests across your assigned sites.'],
+    ];
+    [$dashTitle, $dashSubtitle] = $dashTitles[$dashboardRole] ?? $dashTitles['Administrator'];
+@endphp
+
 <x-page-header
     pretitle="Construction Operations"
-    title="Executive Operations Dashboard"
-    subtitle="Real-time site progress, construction stages, schedule variances, and ERP-linked expenditure summaries."
+    :title="$dashTitle"
+    :subtitle="$dashSubtitle"
     :breadcrumbs="[['label' => 'Dashboard']]"
 >
     <x-slot:actions>
-        <a href="{{ route('reports.index') }}" class="btn btn-light border">
-            <i class="bi bi-file-earmark-bar-graph"></i> Operational Reports
-        </a>
-        <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Submit Daily Log
-        </a>
+        @if($dashboardRole === 'Site Manager')
+            <a href="{{ route('utilizations.create') }}" class="btn btn-light border">
+                <i class="bi bi-clipboard2-data"></i> New Utilization
+            </a>
+            <a href="{{ route('requests.create') }}" class="btn btn-light border">
+                <i class="bi bi-inbox"></i> New Request
+            </a>
+            <a href="{{ route('demands.create') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> New Demand
+            </a>
+        @else
+            @if($canSubmitOperational ?? false)
+                <a href="{{ route('requests.create') }}" class="btn btn-light border">
+                    <i class="bi bi-inbox"></i> New Request
+                </a>
+            @endif
+            @if($canSubmitLogs ?? false)
+                <a href="{{ route('daily-logs.create') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Submit Daily Log
+                </a>
+            @endif
+        @endif
     </x-slot:actions>
 </x-page-header>
 
 {{-- Needs Attention strip — decision-first actionable items --}}
 @php
     $attentionItems = collect([
-        ['count' => $stats['pending_requests'] ?? 0, 'label' => 'Pending HOD approvals', 'hint' => 'Site requests awaiting review', 'url' => route('requests.index'), 'icon' => 'bi-inbox', 'tone' => 'warning'],
-        ['count' => $stats['delayed_phases'] ?? 0, 'label' => 'Delayed phases', 'hint' => 'Schedule variance requires attention', 'url' => route('timelines.index'), 'icon' => 'bi-exclamation-triangle', 'tone' => 'danger'],
-        ['count' => $stats['pending_demands'] ?? 0, 'label' => 'Demands awaiting approval', 'hint' => 'Fund requests pending decision', 'url' => route('demands.index'), 'icon' => 'bi-receipt', 'tone' => 'info'],
+        ...($dashboardRole === 'Site Manager' ? [] : [
+            ['count' => $stats['pending_requests'] ?? 0, 'label' => ($canApprove ?? false) ? 'Pending HOD approvals' : 'Pending site requests', 'hint' => ($canApprove ?? false) ? 'Site requests awaiting review' : 'Requests awaiting HOD review', 'url' => route('requests.index'), 'icon' => 'bi-inbox', 'tone' => 'warning'],
+            ['count' => $stats['delayed_phases'] ?? 0, 'label' => 'Delayed phases', 'hint' => 'Schedule variance requires attention', 'url' => route('timelines.index'), 'icon' => 'bi-exclamation-triangle', 'tone' => 'danger'],
+        ]),
+        ['count' => $stats['pending_demands'] ?? 0, 'label' => 'Demands awaiting approval', 'hint' => 'Resource demands pending HOD review', 'url' => $canApprove ? route('approvals.index') : route('demands.index'), 'icon' => 'bi-receipt', 'tone' => 'info'],
+        ['count' => $stats['pending_utilizations'] ?? 0, 'label' => 'Utilizations awaiting approval', 'hint' => 'Usage records pending HOD review', 'url' => $canApprove ? route('approvals.index') : route('utilizations.index'), 'icon' => 'bi-clipboard2-data', 'tone' => 'primary'],
     ])->filter(fn (array $item): bool => $item['count'] > 0)->values();
 @endphp
 
@@ -45,6 +74,224 @@
     </div>
 @endif
 
+{{-- Administrator: user & access overview --}}
+@if($adminStats)
+    <x-card title="User & Access Overview" subtitle="Accounts, role distribution, and account status" class="mb-4">
+        <x-slot:actions>
+            <a href="{{ route('users.index') }}" class="btn btn-sm btn-light border">Manage Users</a>
+        </x-slot:actions>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <span class="od-stat-icon tone-primary"><i class="bi bi-people"></i></span>
+                <div>
+                    <div class="fw-bold tabular-nums">{{ $adminStats['total'] }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Total users</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="od-stat-icon tone-success"><i class="bi bi-person-check"></i></span>
+                <div>
+                    <div class="fw-bold tabular-nums">{{ $adminStats['active'] }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Active</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="od-stat-icon tone-danger"><i class="bi bi-person-x"></i></span>
+                <div>
+                    <div class="fw-bold tabular-nums">{{ $adminStats['suspended'] }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Suspended</div>
+                </div>
+            </div>
+            <span class="vr d-none d-md-block"></span>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach($adminStats['by_role'] as $role => $total)
+                    <span class="od-badge od-badge-neutral">{{ $role }} · {{ $total }}</span>
+                @endforeach
+            </div>
+        </div>
+    </x-card>
+@endif
+
+{{-- HOD: approval queue summary --}}
+@if(($roleFocus['kind'] ?? null) === 'hod')
+    <x-card title="HOD Approval Queue" subtitle="Operational records awaiting your decision" class="mb-4">
+        <x-slot:actions>
+            <a href="{{ route('approvals.index') }}" class="btn btn-sm btn-primary">Open Queue</a>
+        </x-slot:actions>
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-warning d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-inbox"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_requests'] }}</div>
+                        <div class="fw-semibold small">Site Requests</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-12 col-md-4">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-info d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-receipt"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_demands'] }}</div>
+                        <div class="fw-semibold small">Demands</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-12 col-md-4">
+                <a href="{{ route('approvals.index') }}" class="od-attention-card tone-primary d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-clipboard2-data"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['pending_utilizations'] }}</div>
+                        <div class="fw-semibold small">Utilizations</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </x-card>
+@endif
+
+{{-- PM: assigned projects --}}
+@if(($roleFocus['kind'] ?? null) === 'pm')
+    <x-card title="My Projects" subtitle="Projects assigned to you or created by you" class="mb-4">
+        <x-slot:actions>
+            <a href="{{ route('projects.index') }}" class="btn btn-sm btn-light border">All My Projects</a>
+        </x-slot:actions>
+        <div class="d-flex flex-wrap gap-2">
+            @forelse($roleFocus['projects'] as $project)
+                <a href="{{ route('projects.show', $project['id']) }}" class="od-badge od-badge-neutral text-decoration-none d-inline-flex align-items-center gap-2">
+                    <i class="bi bi-folder2-open"></i> {{ $project['name'] }}
+                    <span class="text-muted">· {{ $project['sites_count'] }} sites</span>
+                </a>
+            @empty
+                <span class="text-muted small">No projects assigned yet — ask an Administrator to assign you under Users &amp; Site Access.</span>
+            @endforelse
+        </div>
+    </x-card>
+@endif
+
+{{-- Site Manager: personal workload --}}
+@if(($roleFocus['kind'] ?? null) === 'sm')
+    <x-card title="My Workload" subtitle="Demands, utilizations, and requests on your assigned sites" class="mb-4">
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <a href="{{ route('demands.index') }}" class="od-attention-card tone-purple d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-receipt"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_pending_demands'] }}</div>
+                        <div class="fw-semibold small">Pending demands</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('utilizations.index') }}" class="od-attention-card tone-green d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-clipboard2-data"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_pending_utils'] }}</div>
+                        <div class="fw-semibold small">Pending utilizations</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ route('requests.index') }}" class="od-attention-card tone-amber d-flex align-items-center gap-3 text-decoration-none">
+                    <span class="od-attention-icon"><i class="bi bi-inbox"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_pending_requests'] }}</div>
+                        <div class="fw-semibold small">Pending requests</div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="od-attention-card tone-cyan d-flex align-items-center gap-3">
+                    <span class="od-attention-icon"><i class="bi bi-check2-circle"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_approved_demands'] }}</div>
+                        <div class="fw-semibold small">Approved demands</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="od-attention-card tone-primary d-flex align-items-center gap-3">
+                    <span class="od-attention-icon"><i class="bi bi-geo-alt"></i></span>
+                    <div>
+                        <div class="od-attention-count tabular-nums">{{ $roleFocus['my_sites'] }}</div>
+                        <div class="fw-semibold small">My sites</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </x-card>
+@endif
+
+{{-- Site Manager: recent demands, utilizations & requests --}}
+@if($dashboardRole === 'Site Manager')
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+            <x-card title="Recent Demands" subtitle="Latest demands on your sites" :noPadding="true">
+                <x-slot:actions>
+                    <a href="{{ route('demands.index') }}" class="btn btn-sm btn-light border">View All</a>
+                </x-slot:actions>
+                <div class="list-group list-group-flush">
+                    @forelse($smDemands as $demand)
+                        <a href="{{ route('demands.show', $demand['id']) }}" class="list-group-item list-group-item-action px-3 py-3 d-flex align-items-start justify-content-between gap-2">
+                            <span class="min-w-0">
+                                <span class="font-mono-code text-primary small">{{ $demand['code'] }}</span>
+                                <span class="fw-semibold ms-1 d-block text-truncate">{{ $demand['description'] ?? $demand['title'] ?? 'Demand' }}</span>
+                                <span class="text-muted small">{{ $demand['site_name'] ?? $demand->site?->name }}</span>
+                            </span>
+                            <x-status-badge :status="$demand['status']" />
+                        </a>
+                    @empty
+                        <x-empty-state icon="bi-receipt" title="No demands yet" description="Create your first demand to get started." />
+                    @endforelse
+                </div>
+            </x-card>
+        </div>
+        <div class="col-12 col-lg-4">
+            <x-card title="Recent Utilizations" subtitle="Latest utilization records on your sites" :noPadding="true">
+                <x-slot:actions>
+                    <a href="{{ route('utilizations.index') }}" class="btn btn-sm btn-light border">View All</a>
+                </x-slot:actions>
+                <div class="list-group list-group-flush">
+                    @forelse($smUtils as $util)
+                        <a href="{{ route('utilizations.show', $util['id']) }}" class="list-group-item list-group-item-action px-3 py-3 d-flex align-items-start justify-content-between gap-2">
+                            <span class="min-w-0">
+                                <span class="font-mono-code text-primary small">{{ $util['code'] }}</span>
+                                <span class="fw-semibold ms-1 d-block text-truncate">{{ $util['description'] ?? 'Utilization' }}</span>
+                                <span class="text-muted small">{{ $util['site_name'] ?? $util->site?->name }}</span>
+                            </span>
+                            <x-status-badge :status="$util['status']" />
+                        </a>
+                    @empty
+                        <x-empty-state icon="bi-clipboard2-data" title="No utilizations yet" description="Utilize an approved demand to record usage." />
+                    @endforelse
+                </div>
+            </x-card>
+        </div>
+        <div class="col-12 col-lg-4">
+            <x-card title="Recent Requests" subtitle="Latest site requests on your sites" :noPadding="true">
+                <x-slot:actions>
+                    <a href="{{ route('requests.index') }}" class="btn btn-sm btn-light border">View All</a>
+                </x-slot:actions>
+                <div class="list-group list-group-flush">
+                    @forelse($smRequests as $request)
+                        <a href="{{ route('requests.show', $request['id']) }}" class="list-group-item list-group-item-action px-3 py-3 d-flex align-items-start justify-content-between gap-2">
+                            <span class="min-w-0">
+                                <span class="font-mono-code text-primary small">{{ $request['code'] }}</span>
+                                <span class="fw-semibold ms-1 d-block text-truncate">{{ $request['title'] ?? $request['description'] ?? 'Request' }}</span>
+                                <span class="text-muted small">{{ $request['site_name'] ?? $request->site?->name }}</span>
+                            </span>
+                            <x-status-badge :status="$request['status']" />
+                        </a>
+                    @empty
+                        <x-empty-state icon="bi-inbox" title="No requests yet" description="Submit a site request to get started." />
+                    @endforelse
+                </div>
+            </x-card>
+        </div>
+    </div>
+@endif
+
+@if($dashboardRole !== 'Site Manager')
 {{-- Operations Overview Banner (Madni + Printing_Software Pattern) --}}
 <div class="od-overview-banner d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-4">
     <div class="d-flex align-items-center gap-3">
@@ -63,18 +310,22 @@
         </div>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <a href="{{ route('projects.index') }}" class="btn btn-sm btn-light border">
-            <i class="bi bi-folder2-open"></i> All Projects
-        </a>
+        @if(! auth()->user()->isSiteManager())
+            <a href="{{ route('projects.index') }}" class="btn btn-sm btn-light border">
+                <i class="bi bi-folder2-open"></i> All Projects
+            </a>
+        @endif
         <a href="{{ route('sites.index') }}" class="btn btn-sm btn-light border">
             <i class="bi bi-buildings"></i> All Sites
         </a>
         <a href="{{ route('stages.index') }}" class="btn btn-sm btn-light border">
             <i class="bi bi-diagram-3"></i> Stage Matrix
         </a>
-        <a href="{{ route('requests.create') }}" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-inbox"></i> New Request
-        </a>
+        @if($canSubmitOperational ?? false)
+            <a href="{{ route('requests.create') }}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-inbox"></i> New Request
+            </a>
+        @endif
     </div>
 </div>
 
@@ -88,7 +339,7 @@
             tone="amber"
         >
             <x-slot:meta>
-                <a href="{{ route('requests.index') }}" class="text-decoration-none text-primary fw-semibold">Open HOD approval queue &rarr;</a>
+                <a href="{{ route('requests.index') }}" class="text-decoration-none {{ ($canApprove ?? false) ? 'text-primary' : 'text-warning' }} fw-semibold">{{ ($canApprove ?? false) ? 'Open HOD approval queue' : 'View pending requests' }} &rarr;</a>
             </x-slot:meta>
         </x-stat-card>
     </div>
@@ -175,7 +426,9 @@
     <div class="col-12 col-lg-8">
         <x-card title="Monthly Demand vs. Utilization Trend" subtitle="Operational fund drawdown across active sites">
             <x-slot:actions>
-                <a href="{{ route('reports.index') }}" class="btn btn-sm btn-light border">Detailed Report</a>
+                @if(auth()->user()->isManagement())
+                    <a href="{{ route('reports.index') }}" class="btn btn-sm btn-light border">Detailed Report</a>
+                @endif
             </x-slot:actions>
             <div class="od-chart-box">
                 <canvas data-chart-type="bar-line" data-chart-payload='@json($charts["monthly_trend"] ?? [])'></canvas>
@@ -331,8 +584,11 @@
     </div>
 
     <div class="col-12 col-lg-6">
-        <x-card title="Pending Site Requests (HOD Queue)" :noPadding="true">
+        <x-card :title="($canApprove ?? false) ? 'Pending Site Requests (HOD Queue)' : 'Pending Site Requests'" :noPadding="true">
             <x-slot:actions>
+                @if($canApprove)
+                    <a href="{{ route('approvals.index') }}" class="btn btn-sm btn-primary">Approval Queue</a>
+                @endif
                 <a href="{{ route('requests.index') }}" class="btn btn-sm btn-light border">Manage Queue</a>
             </x-slot:actions>
             <div class="list-group list-group-flush">
@@ -362,4 +618,5 @@
         </x-card>
     </div>
 </div>
+@endif
 @endsection

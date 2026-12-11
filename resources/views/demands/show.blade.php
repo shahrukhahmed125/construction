@@ -13,18 +13,20 @@
 >
     <x-slot:actions>
         <x-status-badge :status="$demand['status']" />
-        <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border">
-            <i class="bi bi-pencil"></i> Edit
-        </a>
-        <form action="{{ route('demands.destroy', $demand['id']) }}" method="post" class="d-inline">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="btn btn-light border text-danger"
-                data-confirm="Delete demand {{ $demand['code'] }}? This cannot be undone."
-                data-confirm-title="Delete Demand" data-confirm-label="Delete" data-confirm-tone="danger">
-                <i class="bi bi-trash"></i> Delete
-            </button>
-        </form>
+        @if(auth()->user()->canSubmitOperational() && ! auth()->user()->isSiteManager())
+            <a href="{{ route('demands.edit', $demand['id']) }}" class="btn btn-light border">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+            <form action="{{ route('demands.destroy', $demand['id']) }}" method="post" class="d-inline">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-light border text-danger"
+                    data-confirm="Delete demand {{ $demand['code'] }}? This cannot be undone."
+                    data-confirm-title="Delete Demand" data-confirm-label="Delete" data-confirm-tone="danger">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </form>
+        @endif
         <a href="{{ route('demands.index') }}" class="btn btn-light border">Back to Demands</a>
     </x-slot:actions>
 </x-page-header>

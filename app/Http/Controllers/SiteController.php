@@ -3,33 +3,48 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\Setting;
 use App\Models\Site;
 use App\Models\SiteStage;
 use App\Models\StageHistory;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class SiteController extends Controller
 {
     /**
      * Render construction sites listing.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('sites.index', [
-            'sites' => Site::with('project', 'manager', 'stages')->latest()->get(),
-            'projects' => Project::orderBy('name')->get(),
+            'sites' => Site::with('project', 'manager', 'supervisor', 'stages')
+                ->when(! $user->seesAllSites(), fn ($q) => $q->whereIn('sites.id', $user->visibleSites()->modelKeys() ?: [0]))
+                ->latest()->get(),
+            'projects' => $user->seesAllSites()
+                ? Project::orderBy('name')->get()
+                : $user->visibleProjects(),
         ]);
     }
 
     /**
      * Render single site monitoring hub.
      */
-    public function show(int $id): View
+    public function show(Request $request, int $id): View
     {
+        abort_unless($request->user()->canAccessSite($id), 403);
+
         $site = Site::with([
             'project',
             'manager',
+            'supervisor',
             'stages',
             'assignees',
             'timelines',
@@ -56,6 +71,7 @@ class SiteController extends Controller
 
         return view('sites.show', [
             'site' => $site,
+            'canManage' => $request->user()->canManageProjects(),
             'siteStages' => $site->stages->map(static fn (SiteStage $stage): array => [
                 'key' => $stage->stage,
                 'label' => $stage->label,
@@ -68,5 +84,55 @@ class SiteController extends Controller
             'siteRequests' => $site->requests->take(5),
             'siteHistory' => $history,
         ]);
+    }
+
+    /**
+     * Render site edit form.
+     */
+    public function edit(Request $request, int $id): View
+    {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessSite($id), 403);
+
+        return view('sites.edit', [
+            'site' => Site::with('project')->findOrFail($id),
+            'users' => User::orderBy('name')->get(['id', 'name', 'role']),
+        ]);
+    }
+
+    /**
+     * Update site details and assignments.
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->canManageProjects(), 403);
+        abort_unless($request->user()->canAccessSite($id), 403);
+
+        $site = Site::findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:190'],
+            'location' => ['nullable', 'string', 'max:255'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'manager_id' => ['nullable', 'integer', 'exists:users,id'],
+            'supervisor_id' => ['nullable', 'integer', 'exists:users,id'],
+            'start_date' => ['nullable', 'date'],
+            'status' => ['required', 'string', Rule::in(Setting::list('sites.statuses'))],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput();
+        }
+
+        try {
+            $site->update($validator->validated());
+
+            return redirect()
+                ->route('sites.show', $site->id)
+                ->with('success', "Site {$site->name} updated successfully.");
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage())->withInput();
+        }
     }
 }

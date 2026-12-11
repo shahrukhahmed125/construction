@@ -14,6 +14,7 @@ class PhaseTimeline extends Model
 
     protected $fillable = [
         'site_id',
+        'site_stage_id',
         'phase_name',
         'approved_start_date',
         'approved_end_date',
@@ -42,6 +43,11 @@ class PhaseTimeline extends Model
     public function site(): BelongsTo
     {
         return $this->belongsTo(Site::class);
+    }
+
+    public function siteStage(): BelongsTo
+    {
+        return $this->belongsTo(SiteStage::class);
     }
 
     protected function siteName(): Attribute

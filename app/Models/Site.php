@@ -21,9 +21,12 @@ class Site extends Model
         'location',
         'city',
         'manager_id',
+        'supervisor_id',
+        'start_date',
         'budget',
         'progress',
         'status',
+        'description',
     ];
 
     /**
@@ -32,6 +35,7 @@ class Site extends Model
     protected function casts(): array
     {
         return [
+            'start_date' => 'date:Y-m-d',
             'budget' => 'decimal:2',
             'progress' => 'integer',
         ];
@@ -45,6 +49,11 @@ class Site extends Model
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function supervisor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'supervisor_id');
     }
 
     public function stages(): HasMany
@@ -89,7 +98,7 @@ class Site extends Model
     {
         $existing = $this->stages()->pluck('stage')->all();
 
-        foreach (SiteStage::STAGES as $key => $meta) {
+        foreach (SiteStage::configuredStages() as $key => $meta) {
             if (! in_array($key, $existing, true)) {
                 $this->stages()->create([
                     'stage' => $key,
@@ -126,6 +135,11 @@ class Site extends Model
     protected function managerName(): Attribute
     {
         return Attribute::get(fn (): string => $this->manager?->name ?? 'Unassigned');
+    }
+
+    protected function supervisorName(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->supervisor?->name);
     }
 
     protected function assignedUsersCount(): Attribute
